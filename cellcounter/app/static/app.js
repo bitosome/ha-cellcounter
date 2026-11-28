@@ -202,15 +202,17 @@ function soundSelect(value, onchange) {
     h("button", { class: "icon", type: "button", title: t("Play"), "aria-label": t("Play sound"), onclick: () => preview(() => feedback.play(sel.value)), text: "▶" }));
 }
 
+function profileOptions() {
+  const labels = core.profileLabels(state.profiles);
+  return state.profiles.map((p) => h("option", { value: p.id, selected: p.id === activeProfile().id, text: labels.get(p.id) }));
+}
+
 function profileSelect(onchange) {
-  return h("select", { class: "profile-select", "aria-label": t("Profile"), onchange },
-    state.profiles.map((p) => h("option", { value: p.id, selected: p.id === activeProfile().id, text: p.name })));
+  return h("select", { class: "profile-select", "aria-label": t("Profile"), onchange }, profileOptions());
 }
 
 function refreshProfileSelects() {
-  for (const sel of document.querySelectorAll(".profile-select")) {
-    sel.replaceChildren(...state.profiles.map((p) => h("option", { value: p.id, selected: p.id === activeProfile().id, text: p.name })));
-  }
+  for (const sel of document.querySelectorAll(".profile-select")) sel.replaceChildren(...profileOptions());
 }
 
 // ---------------------------------------------------------------- sound status
@@ -653,7 +655,7 @@ function updateCount() {
   const gl = $("groupsline");
   if (gl) {
     const res = core.results(p, s.counts);
-    gl.replaceChildren(...res.groups.map((g) => h("span", { class: "chip" }, h("span", { class: "muted", text: `${g.name} ` }), h("strong", { text: g.count }), total ? ` · ${g.pct.toFixed(1)}%` : "")),
+    gl.replaceChildren(...res.groups.map((g) => h("span", { class: "chip", title: `${g.name} = ${g.parts.join(" + ")}` }, h("span", { class: "muted", text: `${g.name} ` }), h("strong", { text: g.count }), total ? ` · ${g.pct.toFixed(1)}%` : "")),
       ...res.ratios.filter((r) => r.value !== null).map((r) => h("span", { class: "chip" }, h("span", { class: "muted", text: `${r.name} ` }), h("strong", { text: `${r.value.toFixed(2)} : 1` }))));
   }
 }
@@ -685,7 +687,7 @@ function renderResults(entry, live) {
           h("td", { text: r.name }), h("td", { class: "num", text: r.count }), h("td", { class: "num", text: r.pct.toFixed(1) }), h("td", { class: "num", text: fmtAbs(r.absolute) }))),
         h("tr", { class: "sum" }, h("td", { text: t("Total") }), h("td", { class: "num", text: res.total }), h("td", { class: "num", text: res.total ? "100.0" : "" }), h("td", { class: "num", text: res.wbc === null ? "" : res.wbc })),
         res.groups.map((g, i) => h("tr", { class: `grouprow ${i === 0 ? "first" : ""}` },
-          h("td", { text: g.name }), h("td", { class: "num", text: g.count }), h("td", { class: "num", text: g.pct.toFixed(1) }), h("td", { class: "num", text: fmtAbs(g.absolute) }))),
+          h("td", {}, h("div", { text: g.name }), g.parts.length ? h("div", { class: "parts", text: g.parts.join(" + ") }) : null), h("td", { class: "num", text: g.count }), h("td", { class: "num", text: g.pct.toFixed(1) }), h("td", { class: "num", text: fmtAbs(g.absolute) }))),
         res.ratios.map((r) => h("tr", { class: "grouprow" },
           h("td", { text: r.name }), h("td", { class: "num", colspan: "2", text: r.value === null ? "—" : `${r.value.toFixed(2)} : 1` }), h("td", {}))),
         rows.filter((r) => !r.inTotal).map((r) => h("tr", { class: "extra" },
@@ -805,6 +807,7 @@ function importProfiles(file) {
     for (const raw of list) {
       const p = core.normalizeProfile(raw);
       p.id = uniqueId(p.id);
+      p.name = core.uniqueName(p.name, state.profiles);
       const errs = core.validateProfile(p, t);
       if (errs.length) bad.push(`${p.name}: ${errs[0]}`);
       else { state.profiles.push(p); ok++; }
@@ -878,7 +881,7 @@ function renderCellsPanel() {
     })),
     h("details", { class: "more" }, h("summary", { text: t("Manage profiles") }),
       h("div", { class: "toolbar wrap" },
-        h("button", { class: "ghost", onclick: () => { const p = { ...core.normalizeProfile(clone(d)), name: t("Copy of {name}", { name: d.name }).slice(0, 80) }; p.id = uniqueId(`${d.id}_copy`); addProfile(p); toast(t("Copy created")); }, text: t("Duplicate") }),
+        h("button", { class: "ghost", onclick: () => { const p = { ...core.normalizeProfile(clone(d)), name: core.uniqueName(t("Copy of {name}", { name: d.name }).slice(0, 76), state.profiles) }; p.id = uniqueId(`${d.id}_copy`); addProfile(p); toast(t("Copy created")); }, text: t("Duplicate") }),
         h("button", { class: "ghost", onclick: () => download(`${d.id}.cellprofile.json`, "application/json", JSON.stringify({ app: "cellcounter", version: core.SCHEMA_VERSION, profiles: [core.normalizeProfile(d)] }, null, 2)), text: t("Export") }),
         h("button", { class: "ghost", onclick: () => download("cellcounter-profiles.json", "application/json", JSON.stringify({ app: "cellcounter", version: core.SCHEMA_VERSION, profiles: state.profiles }, null, 2)), text: t("Export all") }),
         h("button", { class: "ghost", onclick: () => fileInput.click(), text: t("Import…") }),
@@ -899,7 +902,7 @@ function renderCellsPanel() {
         }),
         fileInput),
       h("div", { class: "toolbar" }, presetSel,
-        h("button", { class: "ghost", onclick: () => { const src = core.presetProfiles(getLang()).find((p) => p.id === presetSel.value); addProfile({ ...clone(src), id: uniqueId(src.id) }); }, text: t("Add preset") }))));
+        h("button", { class: "ghost", onclick: () => { const src = core.presetProfiles(getLang()).find((p) => p.id === presetSel.value); const name = core.uniqueName(src.name, state.profiles); addProfile({ ...clone(src), id: uniqueId(src.id), name }); if (name !== src.name) toast(t("Added as \"{name}\" because a profile with that name already exists.", { name })); }, text: t("Add preset") }))));
 
   const toneUse = new Map();
   d.cells.forEach((c) => { const tone = core.toneOf(d, c.id); toneUse.set(tone, (toneUse.get(tone) || 0) + 1); });

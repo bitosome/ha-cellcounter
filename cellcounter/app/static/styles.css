@@ -408,3 +408,4 @@ details.more .toolbar + .toolbar { margin-top: .5rem; }
 .grouped .chipbtn { background: var(--surface); }
 .ratios { margin-top: 1rem; display: flex; flex-direction: column; gap: .5rem; }
 .ratios h3 { margin: 0; }
+.table tr.grouprow .parts { font-weight: 400; font-size: .8rem; color: var(--muted); }

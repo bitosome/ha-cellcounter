@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- Results show what each sum row adds up (e.g. "Pro + Müelo + Meta" under IG); the live totals
+  show it on hover.
+- Profiles with the same name are numbered in the profile pickers ("… (2)"); adding a preset,
+  importing or duplicating gives a new, unused name.
+
 ## 0.5.0
 
 - Sum rows in the results, in addition to the individual cells, with count, percentage and

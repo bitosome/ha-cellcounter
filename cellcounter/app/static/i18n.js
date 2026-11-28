@@ -308,6 +308,7 @@ const ET = {
   "Immature granulocytes (IG) — promyelocytes, myelocytes and metamyelocytes together. Blasts and band cells are not included.":
     "Ebaküpsed granulotsüüdid (IG) – promüelotsüüdid, müelotsüüdid ja metamüelotsüüdid kokku. Blaste ja kepptuumseid ei arvestata.",
   "M:E ratio — in bone marrow, the granulocytic (myeloid) cells divided by the erythroid precursors.": "M:E suhe – luuüdis granulotsütaarse (müeloidse) rea rakud jagatud erütroidsete eellastega.",
+  "Added as \"{name}\" because a profile with that name already exists.": "Lisatud nimega „{name}”, sest sama nimega profiil on juba olemas.",
   // validation (core.js)
   "The profile needs a name.": "Profiil vajab nime.", "The total limit must be a whole number from 1 to {max}, or empty for no limit.": "Koguarvu piir peab olema täisarv 1 kuni {max} või tühi (piiranguta).",
   "Add at least one cell type.": "Lisa vähemalt üks rakutüüp.", "At least one cell type must count toward the total.": "Vähemalt üks rakutüüp peab arvestuma koguarvu.",

@@ -302,3 +302,13 @@ test("sum row validation", () => {
   assert.match(errs, /Bad: only cell types counted in the total/);
   assert.match(errs, /R: choose two different sum rows/);
 });
+
+test("sum rows list their parts; duplicate profile names are told apart", () => {
+  const et = core.presetProfiles("et")[1];
+  const res = core.results(et, {});
+  assert.deepEqual(res.groups.map((g) => g.parts.join(" + ")), ["Seg + Kepp", "Lü + RL", "Pro + Müelo + Meta"]);
+  const ps = [{ id: "a", name: "WBC" }, { id: "b", name: "WBC" }, { id: "c", name: "Other" }, { id: "d", name: "WBC" }];
+  assert.deepEqual([...core.profileLabels(ps).values()], ["WBC", "WBC (2)", "Other", "WBC (3)"]);
+  assert.equal(core.uniqueName("Other", ps), "Other (2)");
+  assert.equal(core.uniqueName("New", ps), "New");
+});

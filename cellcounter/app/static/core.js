@@ -391,6 +391,30 @@ export function assignKey(profile, target, code) {
   return { profile: p, moved };
 }
 
+/**
+ * Display names that tell profiles apart: the second and later profiles with the same name get
+ * " (2)", " (3)"… Returns a Map of profile id → label. Stored names are not changed.
+ */
+export function profileLabels(profiles) {
+  const seen = new Map();
+  const out = new Map();
+  for (const p of profiles) {
+    const n = (seen.get(p.name) || 0) + 1;
+    seen.set(p.name, n);
+    out.set(p.id, n === 1 ? p.name : `${p.name} (${n})`);
+  }
+  return out;
+}
+
+/** A name not used by any of `profiles`: "Name", else "Name (2)", "Name (3)"… */
+export function uniqueName(name, profiles) {
+  const used = new Set(profiles.map((p) => p.name));
+  if (!used.has(name)) return name;
+  let i = 2;
+  while (used.has(`${name} (${i})`)) i++;
+  return `${name} (${i})`;
+}
+
 // ---------------------------------------------------------------- counting
 
 export function totalOf(profile, counts) {
@@ -551,7 +575,8 @@ export function results(profile, counts, wbc = null, decimals = 2) {
   const groups = (profile.groups || []).filter((g) => g.cells.length).map((g) => {
     const count = g.cells.reduce((n, id) => n + (profile.cells.some((c) => c.id === id && c.inTotal) ? counts[id] || 0 : 0), 0);
     const pct = total ? (count / total) * 100 : 0;
-    return { id: g.id, name: g.name, count, pct: round(pct), absolute: w === null ? null : round((w * pct) / 100, decimals) };
+    const parts = g.cells.map((id) => profile.cells.find((c) => c.id === id)).filter(Boolean).map((c) => c.abbr || c.name);
+    return { id: g.id, name: g.name, parts, count, pct: round(pct), absolute: w === null ? null : round((w * pct) / 100, decimals) };
   });
   const ratios = (profile.ratios || []).map((r) => {
     const a = groups.find((g) => g.id === r.num);
