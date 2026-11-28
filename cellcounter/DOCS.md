@@ -57,18 +57,51 @@ A web page cannot drive the motherboard beeper: browsers give no access to it, a
 PCs have none fitted. **Settings → Tone → Buzzer style** plays the same square-wave beep through
 the speakers or headphones instead.
 
-## Data and privacy
+## Accounts
 
-The server only serves the app's files. Profiles, settings, the count in progress and results are
-stored in the browser (localStorage) of the computer used; nothing is sent to Home Assistant or
-anywhere else. Use slide or accession numbers, not patient names. Copy results into the
-laboratory information system; the local list is a convenience, not a record.
+Lab users open the public address and **create an account** (username and password). Their cell
+types, keyboard mapping, sounds and settings are saved to the account, so they follow the user to
+any computer. While signed in, every change is saved automatically (the header shows
+"✓ Saved to your account"). Without a connection the app keeps working with the copy on that
+computer and uploads the changes when the server is reachable again.
+
+The count in progress and finished results stay in the browser of the computer used; they are
+not stored in Home Assistant. Use slide or accession numbers, not patient names, and copy results
+into the laboratory information system.
+
+Users change their own password under the account button (👤) in the header. Changing it signs
+them out on their other computers.
+
+## Admin console (Home Assistant sidebar)
+
+The **Cell Counter users** panel is visible to Home Assistant administrators only; the app also
+checks with Home Assistant that the person is an administrator before showing anything. It lists
+every account with its creation date, last sign-in, last save and number of signed-in devices.
+Open an account to see its saved profiles (cells, keys, limits, tones, milestones) and settings.
+You can **reset the password** (the user is signed out everywhere), **sign the user out
+everywhere**, or **delete the account** with all its saved data.
+
+The admin console is not reachable through the public address.
 
 ## Options
 
 | Option | Meaning |
 | --- | --- |
-| `log_level` | Server log detail. |
+| `allow_signup` | Lab users may create accounts. Turn off once everyone has one. |
+| `signup_code` | If set, creating an account needs this lab code. **Recommended** while sign-up is on, since the address is public. |
+| `max_users` | Sign-up stops at this number of accounts (default 100). |
+| `session_days` | How long a sign-in lasts after its last use (default 30). |
+| `public_url` | Link shown in the admin console. |
+| `log_level` | Server log detail. Passwords and saved settings are never logged. |
+
+## Security
+
+- Passwords are stored only as scrypt hashes. Sign-ins use an HttpOnly, SameSite=Strict cookie
+  (Secure over HTTPS); the server keeps only a hash of each session token.
+- Repeated wrong passwords are throttled per user and per address; account creation is limited
+  per address. Changes require a header that other websites cannot send.
+- Account data is in the app's `/data` folder, written atomically, and included in Home
+  Assistant backups. Each account's saved settings are limited to 512 KB.
 
 ## Public access through Cloudflared
 
@@ -80,6 +113,4 @@ Cloudflared app's `additional_hosts`:
   service: http://89775bfc-cellcounter:8099
 ```
 
-The app has no login of its own. It stores no data, but anyone with the address can use it; to
-limit it to the lab, put a Cloudflare Access policy (for example one-time PIN to lab email
-addresses) on the hostname.
+Optionally add a Cloudflare Access policy in front of the hostname as a second layer.

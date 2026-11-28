@@ -7,9 +7,13 @@ import * as store from "./storage.js";
 const feedback = new Feedback();
 
 const state = {
-  profiles: store.loadProfiles(),
-  settings: store.loadSettings(),
-  history: store.loadHistory(),
+  profiles: [],
+  settings: { ...store.DEFAULT_SETTINGS },
+  history: [],
+  user: null,          // signed-in username
+  authed: false,
+  config: { signup: true, codeRequired: false },
+  sync: { rev: 0, timer: null, status: "saved" },
   session: null,
   view: "count",
   armed: false,
@@ -63,6 +67,12 @@ function inProgress() {
 function saveSettings() {
   store.saveSettings(state.settings);
   applyAudioSettings();
+  scheduleSync();
+}
+
+function saveProfiles() {
+  store.saveProfiles(state.profiles);
+  scheduleSync();
 }
 
 function applyAudioSettings() {
@@ -134,7 +144,7 @@ function updateSoundStatus(st = feedback.state) {
   const b = $("sound");
   if (!b) return;
   const on = st === "running";
-  b.className = `soundstate ${on ? "on" : "off"}`;
+  b.className = `soundstate appctl ${on ? "on" : "off"}`;
   b.textContent = on ? "Sound on" : "Sound off — click to turn on";
   b.title = on ? "Click to play the ready chime" : "Browsers start sound only after a click or key press";
   if (!on && state.armed && inProgress() && state.view === "count" && st !== "off") {
@@ -294,6 +304,7 @@ const FORM_TAGS = /^(INPUT|TEXTAREA|SELECT)$/;
 const MODIFIER_CODES = /^(Shift|Control|Alt|Meta|CapsLock|NumLock|Fn|OS)/;
 
 function onKeyDown(e) {
+  if (!state.authed || !$("dialog").hidden) return;
   if (state.capture) {
     recordKey(e);
     return;
@@ -651,7 +662,7 @@ function commitDraft({ names = false } = {}) {
   if (errs.length) return false;
   const i = state.profiles.findIndex((p) => p.id === state.editId);
   if (i >= 0) state.profiles[i] = norm;
-  store.saveProfiles(state.profiles);
+  saveProfiles();
   if (names) populateProfileSelect();
   return true;
 }
@@ -676,7 +687,7 @@ function uniqueId(base) {
 
 function addProfile(p) {
   state.profiles.push(p);
-  store.saveProfiles(state.profiles);
+  saveProfiles();
   if (!setActiveProfile(p.id)) populateProfileSelect();
   renderSettings();
 }
@@ -703,7 +714,7 @@ function importProfiles(file) {
       if (errs.length) bad.push(`${p.name}: ${errs[0]}`);
       else { state.profiles.push(p); ok++; }
     }
-    store.saveProfiles(state.profiles);
+    saveProfiles();
     populateProfileSelect();
     toast(`Imported ${ok} profile${ok === 1 ? "" : "s"}${bad.length ? `; skipped ${bad.join("; ")}` : ""}. Choose it at the top.`);
     renderSettings();
@@ -754,7 +765,7 @@ function renderCellsTab() {
           if (!confirm(`Delete the profile "${d.name}"? Saved results keep their own copy.`)) return;
           if (inProgress() && !confirm("This discards the current count. Continue?")) return;
           state.profiles = state.profiles.filter((p) => p.id !== state.editId);
-          store.saveProfiles(state.profiles);
+          saveProfiles();
           state.settings.activeProfile = state.profiles[0].id;
           saveSettings();
           state.session = null;
@@ -979,16 +990,26 @@ function renderGeneralTab() {
       h("fieldset", {}, h("legend", { text: "Theme" }),
         radio("theme", "auto", "Follow the system"), radio("theme", "dark", "Dark (best next to a microscope)"), radio("theme", "light", "Light"))),
     h("section", { class: "card" },
-      h("h2", { text: "Data in this browser" }),
-      h("p", { class: "hint", text: "Profiles, settings, the count in progress and saved results are stored only in this browser on this computer. The server stores nothing. Use Export in Cells & keys to copy profiles to another computer." }),
+      h("h2", { text: "Your data" }),
+      h("p", { class: "hint", text: `Profiles (cell types and keys) and settings are saved to your account "${state.user}", so they follow you to any computer you sign in on. The count in progress and finished results stay only in this browser on this computer.` }),
       h("button", {
         class: "danger",
         onclick: () => {
-          if (!confirm("Delete all profiles, settings and saved results from this browser and restore the presets?")) return;
-          try { Object.keys(localStorage).filter((k) => k.startsWith("cellcounter.")).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
-          location.reload();
+          if (inProgress() && !confirm("This discards the current count. Continue?")) return;
+          if (!confirm("Replace all your profiles and settings with the presets? This also changes them in your account.")) return;
+          const d = store.defaultData();
+          state.profiles = d.profiles;
+          state.settings = { ...d.settings, settingsTab: "general" };
+          state.session = null;
+          state.draft = null;
+          saveProfiles();
+          saveSettings();
+          applyTheme();
+          populateProfileSelect();
+          renderSettings();
+          toast("Presets restored");
         },
-        text: "Reset everything",
+        text: "Restore presets",
       })));
 }
 
@@ -1080,6 +1101,245 @@ function renderHelp() {
       h("li", { text: "Use headphones in a shared lab so the sounds stay clear and do not disturb others." }))));
 }
 
+
+// ---------------------------------------------------------------- account and sync
+
+async function request(path, method = "GET", body) {
+  const res = await fetch(`api/${path}`, {
+    method,
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: method === "GET" ? {} : { "X-Requested-With": "cellcounter", "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+const SYNC_TEXT = {
+  saved: ["ok", "✓ Saved to your account"],
+  pending: ["busy", "Saving…"],
+  saving: ["busy", "Saving…"],
+  offline: ["warn", "Offline — kept on this computer, will upload"],
+  signedout: ["bad", "Not saved — sign in again"],
+  error: ["bad", "Not saved"],
+};
+
+function setSync(status, message) {
+  state.sync.status = status;
+  const el = $("syncstate");
+  if (!el) return;
+  const [cls, text] = SYNC_TEXT[status] || SYNC_TEXT.error;
+  el.className = `syncstate appctl ${cls}`;
+  el.textContent = message ? `${text}: ${message}` : text;
+}
+
+/** Profiles and settings changed: save them to the account shortly. */
+function scheduleSync() {
+  if (!state.user) return;
+  store.setDirty(true);
+  state.sync.rev++;
+  setSync("pending");
+  clearTimeout(state.sync.timer);
+  state.sync.timer = setTimeout(pushNow, 700);
+}
+
+async function pushNow() {
+  if (!state.user) return false;
+  clearTimeout(state.sync.timer);
+  const rev = state.sync.rev;
+  setSync("saving");
+  try {
+    await request("data", "PUT", { profiles: state.profiles, settings: state.settings });
+    if (rev === state.sync.rev) {
+      store.setDirty(false);
+      setSync("saved");
+    }
+    return true;
+  } catch (e) {
+    if (e.status === 401) {
+      setSync("signedout");
+      showAuth({ reason: "Your sign-in has expired. Sign in again; your changes are kept on this computer and will be saved." });
+    } else if (e.status) {
+      setSync("error", e.message);
+    } else {
+      setSync("offline");
+    }
+    return false;
+  }
+}
+
+/** Load this user's profiles and settings (account first, then this computer) and open the app. */
+async function afterLogin(username, { offline = false } = {}) {
+  state.user = username;
+  store.setUser(username);
+  let profiles = store.loadProfiles();
+  let settings = store.loadSettings();
+  let push = false;
+  if (!offline) {
+    try {
+      if (profiles && store.isDirty()) {
+        push = true; // changes made offline or before the sign-in expired are newer
+      } else {
+        const r = await request("data");
+        const server = r.data && store.cleanProfiles(r.data.profiles);
+        if (server) {
+          profiles = server;
+          settings = store.cleanSettings(r.data.settings);
+        } else {
+          // New account: start from what this computer had, or the presets.
+          const seed = profiles ? { profiles, settings } : (store.legacyData() || store.defaultData());
+          profiles = seed.profiles;
+          settings = seed.settings;
+          push = true;
+        }
+      }
+    } catch (e) {
+      if (e.status === 401) { showAuth(); return; }
+      offline = true;
+    }
+  }
+  if (!profiles) {
+    const seed = store.legacyData() || store.defaultData();
+    profiles = seed.profiles;
+    settings = seed.settings;
+    push = true;
+  }
+  state.profiles = profiles;
+  state.settings = settings;
+  store.saveProfiles(profiles);
+  store.saveSettings(settings);
+  state.history = store.loadHistory();
+  state.session = null;
+  state.draft = null;
+  const saved = store.loadSession();
+  if (saved && saved.profileId === activeProfile().id) state.session = saved;
+  state.authed = true;
+  document.body.dataset.auth = "in";
+  $("auth").hidden = true;
+  $("auth").replaceChildren();
+  $("userbtn").textContent = username;
+  applyTheme();
+  applyAudioSettings();
+  populateProfileSelect();
+  show(location.hash.slice(1) || "count");
+  if (push || store.isDirty()) {
+    if (offline) { store.setDirty(true); setSync("offline"); } else { await pushNow(); }
+  } else {
+    setSync(offline ? "offline" : "saved");
+  }
+  if (offline) toast("Working offline with the copy on this computer. Changes upload when the server is reachable.");
+}
+
+function showAuth({ reason = "", mode } = {}) {
+  state.authed = false;
+  state.capture = null;
+  state.testing = false;
+  document.body.dataset.auth = "out";
+  const signup = state.config.signup;
+  let tab = mode || (signup && !store.lastUser() ? "create" : "signin");
+  const root = $("auth");
+  root.hidden = false;
+  const draw = (error = "") => {
+    const creating = tab === "create";
+    const user = h("input", { id: "au", type: "text", required: true, autocomplete: "username", autocapitalize: "none", spellcheck: "false", maxlength: "32", value: (root.querySelector("#au") || {}).value || store.lastUser() || "" });
+    const pass = h("input", { id: "ap", type: "password", required: true, autocomplete: creating ? "new-password" : "current-password", maxlength: "128", minlength: creating ? "8" : null });
+    const pass2 = creating ? h("input", { type: "password", required: true, autocomplete: "new-password", maxlength: "128" }) : null;
+    const code = creating && state.config.codeRequired ? h("input", { type: "password", required: true, autocomplete: "off" }) : null;
+    const submit = h("button", { class: "primary big", type: "submit", text: creating ? "Create account" : "Sign in" });
+    const err = h("p", { class: "autherror", role: "alert", text: error });
+    const form = h("form", {
+      class: "stack",
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (creating && pass.value !== pass2.value) { err.textContent = "The two passwords are different."; return; }
+        submit.disabled = true;
+        err.textContent = "";
+        try {
+          const body = { username: user.value, password: pass.value };
+          if (code) body.code = code.value;
+          const r = await request(creating ? "register" : "login", "POST", body);
+          await afterLogin(r.username);
+          if (creating) toast(`Account ${r.username} created. Your keys and settings are now saved to it.`);
+        } catch (ex) {
+          submit.disabled = false;
+          err.textContent = ex.status ? ex.message : "Cannot reach the server. Check the connection.";
+        }
+      },
+    },
+    h("label", { class: "field" }, h("span", { class: "lbl", text: "Username" }), user,
+      creating ? h("span", { class: "hint", text: "3–32 characters: letters, digits, dot, dash or underscore." }) : null),
+    h("label", { class: "field" }, h("span", { class: "lbl", text: "Password" }), pass,
+      creating ? h("span", { class: "hint", text: "At least 8 characters." }) : null),
+    pass2 && h("label", { class: "field" }, h("span", { class: "lbl", text: "Password again" }), pass2),
+    code && h("label", { class: "field" }, h("span", { class: "lbl", text: "Lab code" }), code, h("span", { class: "hint", text: "Ask your administrator." })),
+    err,
+    submit);
+    root.replaceChildren(h("div", { class: "authcard" },
+      h("div", { class: "brand authbrand" }, h("img", { src: "icon.svg", alt: "", width: "40", height: "40" }), h("span", { text: "Cell Counter" })),
+      reason ? h("p", { class: "editstatus bad", text: reason }) : null,
+      signup ? h("div", { class: "tabs", role: "tablist" },
+        [["signin", "Sign in"], ["create", "Create account"]].map(([id, label]) => h("button", {
+          role: "tab", type: "button", "aria-selected": String(id === tab), class: id === tab ? "current" : "",
+          onclick: () => { tab = id; draw(); }, text: label,
+        }))) : h("h2", { text: "Sign in" }),
+      form,
+      h("p", { class: "hint", text: "Your cell types, keys, sounds and settings are saved to your account, so they follow you to any computer. Counts and results stay on the computer where you count." })));
+    (user.value ? pass : user).focus();
+  };
+  draw();
+}
+
+function showAccount() {
+  const dlg = $("dialog");
+  const close = () => { dlg.hidden = true; dlg.replaceChildren(); };
+  const cur = h("input", { type: "password", autocomplete: "current-password", required: true });
+  const nw = h("input", { type: "password", autocomplete: "new-password", minlength: "8", required: true });
+  const nw2 = h("input", { type: "password", autocomplete: "new-password", required: true });
+  const msg = h("p", { class: "autherror", role: "alert" });
+  dlg.replaceChildren(h("div", { class: "overlay-card left" },
+    h("h2", { text: `Account: ${state.user}` }),
+    h("p", { id: "dlgsync", class: "hint", text: (SYNC_TEXT[state.sync.status] || SYNC_TEXT.error)[1] }),
+    h("form", {
+      class: "stack",
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (nw.value !== nw2.value) { msg.textContent = "The two new passwords are different."; return; }
+        try {
+          await request("password", "POST", { current: cur.value, password: nw.value });
+          close();
+          toast("Password changed. You were signed out on your other computers.");
+        } catch (ex) { msg.textContent = ex.status ? ex.message : "Cannot reach the server."; }
+      },
+    },
+    h("h3", { text: "Change password" }),
+    h("label", { class: "field" }, h("span", { class: "lbl", text: "Current password" }), cur),
+    h("label", { class: "field" }, h("span", { class: "lbl", text: "New password (at least 8 characters)" }), nw),
+    h("label", { class: "field" }, h("span", { class: "lbl", text: "New password again" }), nw2),
+    msg,
+    h("div", { class: "row" }, h("button", { type: "submit", class: "primary", text: "Change password" }))),
+    h("hr", {}),
+    h("div", { class: "row" },
+      h("button", {
+        class: "danger",
+        onclick: async () => {
+          if (inProgress() && !confirm("A count is in progress. It stays on this computer for your next sign-in. Sign out?")) return;
+          if (store.isDirty() && !(await pushNow()) && !confirm("Some changes could not be saved to your account yet. They stay on this computer. Sign out anyway?")) return;
+          try { await request("logout", "POST", {}); } catch { /* signed out locally anyway */ }
+          location.reload();
+        },
+        text: "Sign out",
+      }),
+      h("span", { class: "spacer" }),
+      h("button", { onclick: close, text: "Close" }))));
+  dlg.hidden = false;
+}
+
 // ---------------------------------------------------------------- shell
 
 function populateProfileSelect() {
@@ -1101,12 +1361,8 @@ function show(view) {
   if (location.hash !== `#${view}`) history.replaceState(null, "", `#${view}`);
 }
 
-function init() {
-  applyTheme();
-  applyAudioSettings();
-  const saved = store.loadSession();
-  if (saved && saved.profileId === activeProfile().id) state.session = saved;
-  populateProfileSelect();
+async function boot() {
+  document.body.dataset.auth = "out";
   $("profile").addEventListener("change", (e) => {
     if (!setActiveProfile(e.target.value)) e.target.value = activeProfile().id;
     e.target.blur();
@@ -1118,25 +1374,42 @@ function init() {
     applyAudioSettings();
     feedback.play("ready");
   });
+  $("userbtn").addEventListener("click", (e) => { e.currentTarget.blur(); showAccount(); });
+  $("syncstate").addEventListener("click", () => { if (state.user && store.isDirty()) pushNow(); });
   for (const b of document.querySelectorAll("nav [data-view]")) {
     b.addEventListener("click", () => { show(b.dataset.view); b.blur(); });
   }
   document.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dialog").hidden) { $("dialog").hidden = true; } });
   window.addEventListener("blur", onBlur);
   window.addEventListener("focus", onFocus);
-  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  window.addEventListener("hashchange", () => { if (state.authed) show(location.hash.slice(1)); });
+  window.addEventListener("online", () => { if (state.user && store.isDirty()) pushNow(); });
+  setInterval(() => { if (state.user && state.authed && store.isDirty() && state.sync.status !== "saving") pushNow(); }, 30000);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && state.armed) { requestWakeLock(); feedback.unlock(); }
   });
-  window.addEventListener("beforeunload", (e) => { if (inProgress()) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", (e) => {
+    if (inProgress() || (state.user && store.isDirty())) { e.preventDefault(); e.returnValue = ""; }
+  });
   if (!feedback.supported) toast("This browser cannot play sounds; use a current Chrome, Edge or Firefox.");
   updateSoundStatus();
-  show(location.hash.slice(1) || "count");
 
   const ingress = location.pathname.includes("/api/hassio_ingress/");
   if ("serviceWorker" in navigator && !ingress && window.isSecureContext) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
+
+  try { state.config = await request("config"); } catch { /* defaults */ }
+  try {
+    const me = await request("me");
+    await afterLogin(me.username);
+  } catch (e) {
+    if (e.status) { showAuth(); return; }
+    const last = store.lastUser();
+    if (last) await afterLogin(last, { offline: true });
+    else showAuth({ reason: "Cannot reach the server. Check the connection and reload the page." });
+  }
 }
 
-init();
+boot();

@@ -1,7 +1,10 @@
-// Everything is kept in this browser's localStorage. Nothing is sent to the server.
+// Browser storage, kept separately for each signed-in user on this computer.
+// Profiles (keyboard mapping) and settings are also saved to the user's account
+// on the server (see app.js sync); this copy lets counting continue offline.
+// The count in progress and finished results stay only in this browser.
 import { normalizeProfile, presetProfiles, SCHEMA_VERSION } from "./core.js";
 
-const PREFIX = "cellcounter.v1.";
+const ROOT = "cellcounter.v1.";
 export const HISTORY_MAX = 200;
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -19,39 +22,70 @@ export const DEFAULT_SETTINGS = Object.freeze({
   focusAlarm: true,        // alarm when the page stops receiving keys during a count
   theme: "auto",           // auto | dark | light
   activeProfile: "wbc100",
-  settingsTab: "cells",     // cells | sound | general
+  settingsTab: "cells",    // cells | sound | general
 });
 
-function read(key, fallback) {
+let prefix = null; // set by setUser()
+
+export function setUser(username) {
+  prefix = `${ROOT}u.${username}.`;
+  write(`${ROOT}lastUser`, username, true);
+}
+
+export const lastUser = () => read(`${ROOT}lastUser`, null, true);
+
+function read(key, fallback, absolute = false) {
   try {
-    const raw = localStorage.getItem(PREFIX + key);
+    const raw = localStorage.getItem(absolute ? key : prefix + key);
     return raw === null ? fallback : JSON.parse(raw);
   } catch {
     return fallback;
   }
 }
 
-function write(key, value) {
+function write(key, value, absolute = false) {
   try {
-    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    localStorage.setItem(absolute ? key : prefix + key, JSON.stringify(value));
     return true;
   } catch {
     return false; // private mode or full storage: the app still works for this visit
   }
 }
 
-export function loadProfiles() {
-  const stored = read("profiles", null);
-  if (!Array.isArray(stored) || !stored.length) return presetProfiles();
-  return stored.map((p, i) => normalizeProfile(p, i));
+function remove(key) {
+  try { localStorage.removeItem(prefix + key); } catch { /* ignore */ }
 }
-export const saveProfiles = (profiles) => write("profiles", profiles);
 
-export function loadSettings() {
-  const s = read("settings", {});
-  return { ...DEFAULT_SETTINGS, ...(s && typeof s === "object" ? s : {}) };
+export function cleanProfiles(list) {
+  return Array.isArray(list) && list.length ? list.map((p, i) => normalizeProfile(p, i)) : null;
 }
+
+export function cleanSettings(s) {
+  return { ...DEFAULT_SETTINGS, ...(s && typeof s === "object" && !Array.isArray(s) ? s : {}) };
+}
+
+/** This user's cached profiles, or null when there is no local copy. */
+export const loadProfiles = () => cleanProfiles(read("profiles", null));
+export const saveProfiles = (profiles) => write("profiles", profiles);
+export const loadSettings = () => cleanSettings(read("settings", {}));
+export const hasLocalCopy = () => read("profiles", null) !== null;
 export const saveSettings = (s) => write("settings", s);
+
+/** True while local changes have not reached the server yet. */
+export const isDirty = () => read("dirty", false) === true;
+export const setDirty = (v) => (v ? write("dirty", true) : remove("dirty"));
+
+/**
+ * Profiles and settings saved in this browser before accounts existed, used once
+ * to seed a new account so nobody loses a mapping they already made.
+ */
+export function legacyData() {
+  const profiles = cleanProfiles(read(`${ROOT}profiles`, null, true));
+  const settings = read(`${ROOT}settings`, null, true);
+  return profiles ? { profiles, settings: cleanSettings(settings) } : null;
+}
+
+export const defaultData = () => ({ profiles: presetProfiles(), settings: { ...DEFAULT_SETTINGS } });
 
 export function loadSession() {
   const s = read("session", null);

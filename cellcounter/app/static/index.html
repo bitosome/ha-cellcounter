@@ -14,15 +14,18 @@
 <body>
   <header class="top noprint">
     <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><span>Cell Counter</span></div>
-    <label class="profile-pick"><span class="sr-only">Profile</span><select id="profile"></select></label>
-    <button id="sound" class="soundstate off" type="button">Sound off — click to turn on</button>
-    <nav aria-label="Pages">
+    <label class="profile-pick appctl"><span class="sr-only">Profile</span><select id="profile"></select></label>
+    <button id="sound" class="soundstate off appctl" type="button">Sound off — click to turn on</button>
+    <button id="syncstate" class="syncstate appctl" type="button" title="Profiles and settings are saved to your account"></button>
+    <nav aria-label="Pages" class="appctl">
       <button data-view="count">Count</button>
       <button data-view="history">Results</button>
       <button data-view="settings">Settings</button>
       <button data-view="help">Help</button>
+      <button id="userbtn" class="userbtn" type="button" title="Account"></button>
     </nav>
   </header>
+  <div id="auth" class="authwrap" hidden></div>
   <main>
     <div id="view-count" class="view"></div>
     <div id="view-history" class="view" hidden></div>
@@ -30,6 +33,7 @@
     <div id="view-help" class="view" hidden></div>
   </main>
   <div id="overlay" class="overlay noprint" hidden></div>
+  <div id="dialog" class="overlay noprint" role="dialog" aria-modal="true" hidden></div>
   <div id="toast" class="toast noprint" role="status" hidden></div>
   <div id="live" class="sr-only" aria-live="polite"></div>
   <noscript><p class="noscript">Cell Counter needs JavaScript.</p></noscript>

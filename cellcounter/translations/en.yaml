@@ -1,4 +1,21 @@
 configuration:
+  allow_signup:
+    name: Allow new accounts
+    description: Lab users create their own account (username and password) on the public page. Turn off once everyone has one.
+  signup_code:
+    name: Lab code for new accounts
+    description: >-
+      If set, creating an account requires this code, so people outside the lab cannot sign up through
+      the public address. Recommended. Existing accounts are not affected.
+  max_users:
+    name: Maximum number of accounts
+    description: Sign-up stops at this number.
+  session_days:
+    name: Stay signed in for (days)
+    description: A sign-in lasts this long after the last use on that computer.
+  public_url:
+    name: Public address
+    description: Shown as a link in the admin console.
   log_level:
     name: Log level
-    description: How much the server writes to the app log. It never logs counts; it stores none.
+    description: How much the server writes to the app log. Passwords and saved settings are never logged.

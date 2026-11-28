@@ -1,6 +1,6 @@
 // Network first, cache as fallback: updates arrive at once, and an open lab PC
 // keeps working if the internet or Home Assistant drops during a count.
-const CACHE = "cellcounter-v1";
+const CACHE = "cellcounter-v2";
 const FILES = ["./", "index.html", "styles.css", "app.js", "core.js", "audio.js", "storage.js", "icon.svg", "manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
@@ -16,6 +16,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (url.pathname.includes("/api/")) return; // account data is never cached
   e.respondWith(
     fetch(e.request)
       .then((res) => {

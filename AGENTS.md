@@ -1,7 +1,7 @@
 # ha-cellcounter
 
-Supervisor app (slug `cellcounter`) serving a static, keyboard-driven haematology cell counter:
-ingress panel **Cell Counter**, and public hostname `cellcounter.bitosome.eu` through the
+Supervisor app (slug `cellcounter`): keyboard-driven haematology cell counter with lab user accounts.
+Ingress panel **Cell Counter users** (HA admins: account admin console), and public hostname `cellcounter.bitosome.eu` through the
 Cloudflared app (`http://89775bfc-cellcounter:8099`).
 
 <!-- workspace-pointer -->
@@ -17,11 +17,12 @@ precedence over this file.
 
 ## Repo rules
 
-- The server stores nothing and accepts only GET/HEAD for a fixed in-memory file list. Keep it that
-  way: lab data must stay in the browser. Any server-side storage needs authentication first.
+- Accounts: `app/accounts.py` (scrypt hashes, hashed session tokens, per-user JSON files in `/data/users`, atomic writes). Only profiles and settings are stored server-side; counts and results stay in the browser. Ask the owner before storing anything more (results contain sample IDs).
+- Admin API (`/admin/api/*`, `admin.html`) is served only to the ingress gateway `172.30.32.2` AND an HA admin verified via `hass.AdminChecker` (WebSocket `config/auth/list`). Never trust `X-Remote-User-*` from any other source.
+- Mutating API calls require `X-Requested-With: cellcounter` (CSRF guard); keep CORS off.
 - Counting rules belong in `static/core.js` (pure, tested). The interface only turns events into sound and display.
 - Keys are `KeyboardEvent.code` values (physical keys, Num Lock-independent). Never switch to `key`.
 - Insert user text with text nodes only; keep the CSP free of `unsafe-inline`.
 - Stored data shape changes: bump `SCHEMA_VERSION` in `core.js` and migrate in `storage.js`.
-- Checks: `npm test` and `python -m unittest discover -s cellcounter/tests -v`.
+- Checks: `npm test` and `python -m unittest discover -s cellcounter/tests -v`. Server tests use `make_server(..., gateway=..., accounts=...)` to simulate ingress.
 - Release: bump `cellcounter/config.yaml` `version`, `CHANGELOG.md` and the cache name in `static/sw.js`.
