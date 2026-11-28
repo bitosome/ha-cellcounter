@@ -119,7 +119,7 @@ test("CSV neutralises spreadsheet formulas and quotes separators", () => {
   const r = press(p, core.newSession(p), "Numpad7", 100);
   const csv = core.reportCsv([{ profile: p, counts: r.session.counts, finishedAt: 0, sampleId: "=HYPERLINK(1,2)", wbc: null }]);
   assert.match(csv, /"'=HYPERLINK\(1,2\)"/);
-  assert.equal(csv.split("\r\n")[0].split(",").length, 14);
+  assert.equal(csv.split("\r\n")[0].split(",").length, 15);
 });
 
 test("key labels and distinct cell pitches", () => {
@@ -247,4 +247,58 @@ test("units: build and parse powers of ten", () => {
   assert.deepEqual(core.parseUnit("/mm3"), { exp: 0, per: "mm³" });
   assert.equal(core.parseUnit("cells per field"), null);
   for (const u of core.WBC_UNITS) assert.equal(core.formatUnit(core.parseUnit(u).exp, core.parseUnit(u).per), u);
+});
+
+test("sum rows: total neutrophils, total lymphocytes and IG next to the cells", () => {
+  const p = wbc();
+  let s = core.newSession(p);
+  const press = (code, n) => { for (let i = 0; i < n; i++) s = core.handleKey(p, s, code, i).session; };
+  press("Numpad7", 50); press("Numpad8", 6); press("Numpad9", 25); press("NumpadDecimal", 4);
+  press("Numpad1", 2); press("Numpad2", 1); press("Numpad4", 12);
+  const res = core.results(p, s.counts, 10);
+  const g = Object.fromEntries(res.groups.map((x) => [x.id, x]));
+  assert.equal(res.total, 100);
+  assert.deepEqual([g.neut_total.count, g.neut_total.pct, g.neut_total.absolute], [56, 56, 5.6]);
+  assert.deepEqual([g.lymph_total.count, g.lymph_total.pct], [29, 29]);
+  assert.deepEqual([g.ig.count, g.ig.pct], [3, 3]);
+  assert.equal(res.rows.length, p.cells.length, "individual rows stay");
+  const txt = core.reportText({ profileName: p.name }, res);
+  assert.match(txt, /Total neutrophils\s+56\s+56\.0 %/);
+  const csv = core.reportCsv([{ profile: p, counts: s.counts, finishedAt: 0 }]);
+  assert.match(csv, /Total neutrophils,56,56,,.*,sum\r\n/);
+});
+
+test("bone marrow: myeloid and erythroid series and the M:E ratio", () => {
+  const p = core.presetProfiles("en").find((x) => x.id === "marrow500");
+  const counts = { blast: 5, pro: 10, myelo: 40, meta: 45, neut: 150, eos: 20, baso: 2, mono: 10, lymph: 50, plasma: 8, ery_early: 30, ery_late: 120, other: 10 };
+  const res = core.results(p, counts);
+  const g = Object.fromEntries(res.groups.map((x) => [x.id, x]));
+  assert.equal(g.myeloid.count, 272);
+  assert.equal(g.erythroid.count, 150);
+  assert.equal(res.ratios[0].name, "M:E ratio");
+  assert.equal(res.ratios[0].value, 1.81);
+  assert.match(core.reportText({ profileName: p.name }, res), /M:E ratio\s+1\.81 : 1/);
+});
+
+test("profiles saved before sum rows get the preset rows in their language", () => {
+  const old = (lang) => { const p = core.presetProfiles(lang)[1]; delete p.groups; delete p.ratios; return JSON.parse(JSON.stringify({ ...p, id: "wbc200_copy" })); };
+  assert.deepEqual(core.normalizeProfile(old("en")).groups.map((g) => g.name), ["Total neutrophils", "Total lymphocytes", "Immature granulocytes (IG)"]);
+  assert.deepEqual(core.normalizeProfile(old("et")).groups.map((g) => g.name), ["Neutrofiilid kokku", "Lümfotsüüdid kokku", "Ebaküpsed granulotsüüdid (IG)"]);
+  const custom = core.normalizeProfile({ id: "mine", name: "Mine", cells: [{ id: "a", name: "A", key: "KeyA" }], undoKeys: ["Backspace"] });
+  assert.deepEqual(custom.groups, []);
+  const kept = core.normalizeProfile({ ...core.presetProfiles("en")[0], groups: [] });
+  assert.deepEqual(kept.groups, [], "a user who removed all sum rows keeps none");
+  const lost = old("en"); lost.cells = lost.cells.filter((c) => c.id !== "rl");
+  assert.deepEqual(core.normalizeProfile(lost).groups.map((g) => g.id), ["neut_total", "ig"], "rows with missing cells are skipped");
+});
+
+test("sum row validation", () => {
+  const p = wbc();
+  p.groups.push({ id: "x", name: "", cells: [] }, { id: "y", name: "Bad", cells: ["nrbc"] });
+  p.ratios.push({ id: "r", name: "R", num: "neut_total", den: "neut_total" });
+  const errs = core.validateProfile(p).join("\n");
+  assert.match(errs, /Every sum row needs a name/);
+  assert.match(errs, /choose at least one cell type/);
+  assert.match(errs, /Bad: only cell types counted in the total/);
+  assert.match(errs, /R: choose two different sum rows/);
 });

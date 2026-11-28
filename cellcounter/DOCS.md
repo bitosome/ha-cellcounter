@@ -84,6 +84,14 @@ The unit can also be changed next to the WBC box in a result. Enter the analyser
 and the NRBC-corrected WBC is WBC × 100 / (100 + NRBC per 100 WBC), both in the same unit as the
 WBC entered. Finished results keep the unit they were counted with; CSV exports have a unit column.
 
+**Sum rows** follow common haematology reporting and are shown in addition to the individual
+cells, with count, percentage and absolute count: *Total neutrophils* (segmented + band), *Total
+lymphocytes* (with reactive lymphocytes) and *Immature granulocytes (IG)* (promyelocytes +
+myelocytes + metamyelocytes; blasts and bands are reported separately). The bone marrow profile
+adds the granulocytic (myeloid) series, the erythroid precursors and the **M:E ratio**. Edit them
+in Settings → Cells & keys → Sum rows in the results; only cell types counted in the total can be
+added up.
+
 ## Feedback
 
 The **Feedback** button in the header sends a message to the administrator with the username, the

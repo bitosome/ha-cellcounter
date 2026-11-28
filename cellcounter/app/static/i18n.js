@@ -288,6 +288,26 @@ const ET = {
   "On a shared computer, sign out when you finish (round letter → Sign out).": "Ühises arvutis logi lõpetades välja (ümmargune täht → Logi välja).",
   "Use headphones in a shared lab so that the sounds are clear and do not disturb others.": "Ühises laboris kasuta kõrvaklappe, et helid oleksid selged ega segaks teisi.",
 
+  // sum rows (0.5)
+  "Restore the cell types, keys, undo keys and sum rows of \"{name}\" to the defaults of \"{preset}\"? Your changes to them are lost.":
+    "Taastada profiili „{name}” rakutüübid, klahvid, tagasivõtu klahvid ja kokkuvõtteread eelseadistuse „{preset}” järgi? Sinu muudatused neis lähevad kaotsi.",
+  "Sum rows in the results": "Kokkuvõtteread tulemustes",
+  "Added up and shown in the results in addition to the separate rows, with percentage and absolute count. Only cell types counted in the total can be added up.":
+    "Liidetakse kokku ja näidatakse tulemustes lisaks eraldi ridadele, koos protsendi ja absoluutarvuga. Kokku saab liita ainult koguarvu arvestatavaid rakutüüpe.",
+  "Name, e.g. Total neutrophils": "Nimi, nt Neutrofiilid kokku", "Sum row name": "Kokkuvõtterea nimi", "Remove this sum row": "Eemalda see kokkuvõtterida",
+  "+ Add sum row": "+ Lisa kokkuvõtterida", "Ratios": "Suhted", "Name, e.g. M:E ratio": "Nimi, nt M:E suhe", "Ratio name": "Suhte nimi",
+  "Numerator": "Lugeja", "Denominator": "Nimetaja", "Remove this ratio": "Eemalda see suhe", "+ Add ratio": "+ Lisa suhe",
+  "Every sum row needs a name.": "Igal kokkuvõttereal peab olema nimi.", "{name}: choose at least one cell type.": "{name}: vali vähemalt üks rakutüüp.",
+  "Sum row": "Kokkuvõtterida", "{name}: only cell types counted in the total can be added up ({cell} is not).": "{name}: kokku saab liita ainult koguarvu arvestatavaid rakutüüpe ({cell} ei ole selline).",
+  "Every ratio needs a name.": "Igal suhtel peab olema nimi.", "{name}: choose two different sum rows.": "{name}: vali kaks erinevat kokkuvõtterida.", "Ratio": "Suhe",
+  "sample": "proov", "Counted": "Loendatud", "stopped early": "lõpetatud enne piiri", "counted": "loendatud",
+  "Below the cell rows come the sum rows, for example Total neutrophils (segmented + band), Total lymphocytes (with reactive lymphocytes) and Immature granulocytes (promyelocytes + myelocytes + metamyelocytes). The bone marrow profile also shows the granulocytic and erythroid series and the M:E ratio. The same totals are shown live under the progress bar while you count.":
+    "Rakuridade all on kokkuvõtteread, näiteks Neutrofiilid kokku (segmenttuumsed + kepptuumsed), Lümfotsüüdid kokku (koos reaktiivsete lümfotsüütidega) ja Ebaküpsed granulotsüüdid (promüelotsüüdid + müelotsüüdid + metamüelotsüüdid). Luuüdi profiil näitab ka granulopoeesi, erütropoeesi ja M:E suhet. Samad summad on loendamise ajal näha edenemisriba all.",
+  "Sum rows in the results: give a row a name and tick the cell types to add up. Only cell types counted in the total can be added. With two or more sum rows you can also add a ratio, such as the M:E ratio.":
+    "Kokkuvõtteread tulemustes: anna reale nimi ja märgi rakutüübid, mis liidetakse. Liita saab ainult koguarvu arvestatavaid rakutüüpe. Kui kokkuvõtteridu on vähemalt kaks, saab lisada ka suhte, näiteks M:E suhte.",
+  "Immature granulocytes (IG) — promyelocytes, myelocytes and metamyelocytes together. Blasts and band cells are not included.":
+    "Ebaküpsed granulotsüüdid (IG) – promüelotsüüdid, müelotsüüdid ja metamüelotsüüdid kokku. Blaste ja kepptuumseid ei arvestata.",
+  "M:E ratio — in bone marrow, the granulocytic (myeloid) cells divided by the erythroid precursors.": "M:E suhe – luuüdis granulotsütaarse (müeloidse) rea rakud jagatud erütroidsete eellastega.",
   // validation (core.js)
   "The profile needs a name.": "Profiil vajab nime.", "The total limit must be a whole number from 1 to {max}, or empty for no limit.": "Koguarvu piir peab olema täisarv 1 kuni {max} või tühi (piiranguta).",
   "Add at least one cell type.": "Lisa vähemalt üks rakutüüp.", "At least one cell type must count toward the total.": "Vähemalt üks rakutüüp peab arvestuma koguarvu.",

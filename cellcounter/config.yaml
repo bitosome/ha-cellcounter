@@ -1,5 +1,5 @@
 name: Cell Counter
-version: "0.4.1"
+version: "0.5.0"
 slug: cellcounter
 description: Keyboard-driven haematology cell counter with audio feedback and lab user accounts
 url: https://github.com/bitosome/ha-cellcounter

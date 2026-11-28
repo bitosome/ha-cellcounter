@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- Sum rows in the results, in addition to the individual cells, with count, percentage and
+  absolute count; also in Copy, CSV (`row_type` column) and Print, and live under the progress
+  bar while counting. WBC profiles: Total neutrophils (segmented + band), Total lymphocytes
+  (incl. reactive), Immature granulocytes (promyelocytes + myelocytes + metamyelocytes). Bone
+  marrow: granulocytic series, erythroid precursors, IG and the M:E ratio.
+- Edit sum rows and ratios per profile in Settings → Cells & keys; Restore defaults includes them.
+  Profiles saved before 0.5.0 that came from a preset get its sum rows, in the profile's language.
+- Copied text is in the interface language and uses the chosen decimals.
+- Fix: a stray "null" under the result heading when there was no NRBC-corrected WBC.
+
 ## 0.4.1
 
 - Test keys (Settings → Cells & keys) always plays each cell type's own tone, also when key clicks

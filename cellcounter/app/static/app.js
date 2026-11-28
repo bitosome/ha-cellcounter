@@ -607,7 +607,8 @@ function renderCount() {
 
   const bar = h("div", { class: "progressline noprint" },
     h("div", { class: "progress" }, h("div", { id: "progress", class: "progress-fill" })),
-    h("div", { class: "status-line" }, h("span", { id: "status", class: "status" }), h("span", { id: "last", class: "muted" })));
+    h("div", { class: "status-line" }, h("span", { id: "status", class: "status" }), h("span", { id: "last", class: "muted" })),
+    p.groups.length ? h("div", { id: "groupsline", class: "groupsline" }) : null);
 
   const roleTag = { extra: t("extra"), nrbc: "NRBC" };
   const grid = h("section", { class: "grid noprint", "aria-label": t("Cell types") },
@@ -649,6 +650,12 @@ function updateCount() {
     tile.querySelector("[data-pct]").textContent = total ? `${((n / total) * 100).toFixed(1)}%` : "";
     tile.classList.toggle("atlimit", c.limit !== null && n >= c.limit);
   }
+  const gl = $("groupsline");
+  if (gl) {
+    const res = core.results(p, s.counts);
+    gl.replaceChildren(...res.groups.map((g) => h("span", { class: "chip" }, h("span", { class: "muted", text: `${g.name} ` }), h("strong", { text: g.count }), total ? ` · ${g.pct.toFixed(1)}%` : "")),
+      ...res.ratios.filter((r) => r.value !== null).map((r) => h("span", { class: "chip" }, h("span", { class: "muted", text: `${r.name} ` }), h("strong", { text: `${r.value.toFixed(2)} : 1` }))));
+  }
 }
 
 // ---------------------------------------------------------------- results
@@ -677,6 +684,10 @@ function renderResults(entry, live) {
         rows.filter((r) => r.inTotal).map((r) => h("tr", {},
           h("td", { text: r.name }), h("td", { class: "num", text: r.count }), h("td", { class: "num", text: r.pct.toFixed(1) }), h("td", { class: "num", text: fmtAbs(r.absolute) }))),
         h("tr", { class: "sum" }, h("td", { text: t("Total") }), h("td", { class: "num", text: res.total }), h("td", { class: "num", text: res.total ? "100.0" : "" }), h("td", { class: "num", text: res.wbc === null ? "" : res.wbc })),
+        res.groups.map((g, i) => h("tr", { class: `grouprow ${i === 0 ? "first" : ""}` },
+          h("td", { text: g.name }), h("td", { class: "num", text: g.count }), h("td", { class: "num", text: g.pct.toFixed(1) }), h("td", { class: "num", text: fmtAbs(g.absolute) }))),
+        res.ratios.map((r) => h("tr", { class: "grouprow" },
+          h("td", { text: r.name }), h("td", { class: "num", colspan: "2", text: r.value === null ? "—" : `${r.value.toFixed(2)} : 1` }), h("td", {}))),
         rows.filter((r) => !r.inTotal).map((r) => h("tr", { class: "extra" },
           h("td", { text: r.name }), h("td", { class: "num", text: r.count }), h("td", { class: "num", text: `${r.per100.toFixed(1)}/100` }), h("td", {})))));
     const meta = h("p", { class: "muted" },
@@ -689,7 +700,7 @@ function renderResults(entry, live) {
   };
 
   const body = h("div", {});
-  const redraw = () => body.replaceChildren(...draw());
+  const redraw = () => body.replaceChildren(...draw().filter(Boolean));
   const wbcInput = h("input", {
     type: "number", min: "0", step: "any", inputmode: "decimal", class: "wbc", placeholder: t("WBC"),
     "aria-label": t("WBC in {unit}", { unit }), value: entry.wbc ?? "",
@@ -716,7 +727,7 @@ function renderResults(entry, live) {
       if (live) renderCount(); else renderHistory();
     },
   }, units.map((u) => h("option", { value: u, selected: u === unit, text: u })));
-  const metaText = () => ({ profileName: entry.profile.name, sampleId: entry.sampleId, finishedAt: entry.finishedAt, finishedEarly: entry.finishedEarly, limit: entry.profile.limit, unit });
+  const metaText = () => ({ profileName: entry.profile.name, sampleId: entry.sampleId, finishedAt: entry.finishedAt, finishedEarly: entry.finishedEarly, limit: entry.profile.limit, unit, decimals: dec });
 
   wrap.append(
     h("header", { class: "sec-head row-between" },
@@ -724,7 +735,7 @@ function renderResults(entry, live) {
       h("div", { class: "toolbar noprint" },
         sampleInput,
         h("label", { class: "inline-field" }, wbcInput, unitPicker),
-        h("button", { class: "ghost", onclick: () => copyText(core.reportText(metaText(), core.results(entry.profile, entry.counts, entry.wbc, dec))), text: t("Copy") }),
+        h("button", { class: "ghost", onclick: () => copyText(core.reportText(metaText(), core.results(entry.profile, entry.counts, entry.wbc, dec), t)), text: t("Copy") }),
         h("button", { class: "ghost", onclick: () => download(`cellcount-${(entry.sampleId || "result").replace(/[^\w-]+/g, "_")}.csv`, "text/csv", core.reportCsv([{ ...entry, unit, decimals: dec }])), text: t("CSV") }),
         h("button", { class: "ghost", onclick: () => window.print(), text: t("Print") }))),
     body);
@@ -836,10 +847,12 @@ function presetFor(profile) {
 function restoreDefaultCells() {
   const d = state.draft;
   const src = presetFor(d);
-  if (!confirm(t("Restore the cell types, keys and undo keys of \"{name}\" to the defaults of \"{preset}\"? Your changes to them are lost.", { name: d.name, preset: src.name }))) return;
+  if (!confirm(t("Restore the cell types, keys, undo keys and sum rows of \"{name}\" to the defaults of \"{preset}\"? Your changes to them are lost.", { name: d.name, preset: src.name }))) return;
   if (inProgress() && !confirm(t("This discards the current count. Continue?"))) return;
   d.cells = clone(src.cells);
   d.undoKeys = [...src.undoKeys];
+  d.groups = clone(src.groups);
+  d.ratios = clone(src.ratios);
   state.expanded.clear();
   state.session = null;
   if (commitDraft()) toast(t("Cell types and keys restored"));
@@ -953,7 +966,32 @@ function renderCellsPanel() {
         d.undoKeys.length > 1 ? h("button", { class: "icon", "aria-label": t("Remove undo key"), onclick: now(() => { d.undoKeys.splice(i, 1); }), text: "✕" }) : null)),
       d.undoKeys.length < 4 ? h("button", { class: "ghost", onclick: () => { d.undoKeys.push(""); state.capture = { undo: d.undoKeys.length - 1 }; state.testing = false; renderSettings(); }, text: t("+ Add") }) : null));
 
-  return [profileSec, cellsSec, undoSec];
+  const totalCells = d.cells.filter((c) => c.inTotal);
+  const groupsSec = section(t("Sum rows in the results"), t("Added up and shown in the results in addition to the separate rows, with percentage and absolute count. Only cell types counted in the total can be added up."),
+    h("div", { class: "groups" }, (d.groups || []).map((g, gi) => h("div", { class: "grouped" },
+      h("div", { class: "toolbar" },
+        h("input", { type: "text", class: "gname", value: g.name, maxlength: "60", placeholder: t("Name, e.g. Total neutrophils"), "aria-label": t("Sum row name"), oninput: later((e) => { g.name = e.target.value; }) }),
+        h("button", { class: "icon", title: t("Remove"), "aria-label": t("Remove this sum row"), onclick: now(() => { d.ratios = (d.ratios || []).filter((r) => r.num !== g.id && r.den !== g.id); d.groups.splice(gi, 1); }), text: "✕" })),
+      h("div", { class: "toolbar wrap" }, totalCells.map((c) => {
+        const on = g.cells.includes(c.id);
+        return h("button", {
+          type: "button", class: `chipbtn ${on ? "on" : ""}`, "aria-pressed": String(on),
+          onclick: now(() => { g.cells = on ? g.cells.filter((x) => x !== c.id) : [...g.cells, c.id]; }),
+          text: `${on ? "✓ " : ""}${c.name || c.abbr}`,
+        });
+      }))))),
+    h("div", { class: "toolbar" }, h("button", { class: "ghost", onclick: now(() => { d.groups = [...(d.groups || []), { id: `g${Date.now().toString(36)}`, name: "", cells: [] }]; }), text: t("+ Add sum row") })),
+    (d.groups || []).length >= 2 ? h("div", { class: "ratios" },
+      h("h3", { text: t("Ratios") }),
+      (d.ratios || []).map((r, ri) => h("div", { class: "toolbar wrap" },
+        h("input", { type: "text", value: r.name, maxlength: "60", placeholder: t("Name, e.g. M:E ratio"), "aria-label": t("Ratio name"), oninput: later((e) => { r.name = e.target.value; }) }),
+        h("select", { "aria-label": t("Numerator"), onchange: later((e) => { r.num = e.target.value; }) }, d.groups.map((g) => h("option", { value: g.id, selected: g.id === r.num, text: g.name || "…" }))),
+        h("span", { class: "muted", text: ":" }),
+        h("select", { "aria-label": t("Denominator"), onchange: later((e) => { r.den = e.target.value; }) }, d.groups.map((g) => h("option", { value: g.id, selected: g.id === r.den, text: g.name || "…" }))),
+        h("button", { class: "icon", "aria-label": t("Remove this ratio"), onclick: now(() => { d.ratios.splice(ri, 1); }), text: "✕" }))),
+      h("button", { class: "ghost", onclick: now(() => { d.ratios = [...(d.ratios || []), { id: `r${Date.now().toString(36)}`, name: "", num: d.groups[0].id, den: d.groups[1].id }]; }), text: t("+ Add ratio") })) : null);
+
+  return [profileSec, cellsSec, groupsSec, undoSec];
 }
 
 // ---------------------------------------------------------------- settings: sounds
@@ -1268,6 +1306,7 @@ function renderHelp() {
       "When the count is complete, a table appears under the cells: how many of each cell type, and the percentage.",
       "Type the white blood cell count (WBC) from the analyser into the WBC box. The app then shows the absolute number of each cell type, in the same unit. The unit (for example ×10⁹/L or ×10⁶/L) can be changed right next to the box.",
       "If you counted nucleated red blood cells (NRBC), the app also shows the NRBC-corrected WBC.",
+      "Below the cell rows come the sum rows, for example Total neutrophils (segmented + band), Total lymphocytes (with reactive lymphocytes) and Immature granulocytes (promyelocytes + myelocytes + metamyelocytes). The bone marrow profile also shows the granulocytic and erythroid series and the M:E ratio. The same totals are shown live under the progress bar while you count.",
       "Copy copies the result as text, to paste into the laboratory system. CSV saves a file for Excel. Print prints the result.",
       "The Results page lists the counts finished on this computer. Click a row to open it again. These results are kept only on this computer, so always copy them into the laboratory information system.")],
     ["settings", "Settings, one by one", () => [
@@ -1280,6 +1319,7 @@ function renderHelp() {
         "The ⋯ button at the end of a row opens more options: the cell type's own limit, its click tone, moving it up or down, or removing it.",
         "\"+ Add cell type\" adds a new row: press its key, then type its name.",
         "\"Test keys\": press any key to see and hear what it does. Nothing is counted. Press Esc to stop.",
+        "Sum rows in the results: give a row a name and tick the cell types to add up. Only cell types counted in the total can be added. With two or more sum rows you can also add a ratio, such as the M:E ratio.",
         "Undo: the keys that remove the last cell (Backspace and Num − at first).",
         "Manage profiles: copy, export or import a profile (to share it with a colleague), add a ready-made profile, or delete one."),
       sub("Sounds"),
@@ -1309,6 +1349,8 @@ function renderHelp() {
       "NRBC — nucleated red blood cells. They are counted alongside but not in the 100 white cells.",
       "Extra /100 — a cell type counted alongside the others and shown per 100 counted cells.",
       "Absolute count — WBC × percentage ÷ 100: how many of that cell type there are in the blood.",
+      "Immature granulocytes (IG) — promyelocytes, myelocytes and metamyelocytes together. Blasts and band cells are not included.",
+      "M:E ratio — in bone marrow, the granulocytic (myeloid) cells divided by the erythroid precursors.",
       "Sample ID — the slide or sample number. Never a patient's name.")],
     ["trouble", "If something does not work", () => list(
       "I hear nothing: look at the Sound button in the top bar. If it is red or says Muted, click it. Check that the headphones are plugged in and that the computer's own volume is up.",

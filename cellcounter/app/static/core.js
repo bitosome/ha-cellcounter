@@ -72,6 +72,8 @@ function baseProfile(id, name, limit, cells, extra = {}) {
     undoKeys: ["Backspace", "NumpadSubtract"],
     milestones: [{ every: 50, sound: "double" }, { every: 100, sound: "triple" }],
     sounds: { ...DEFAULT_SOUNDS },
+    groups: [],
+    ratios: [],
     ...extra,
   });
 }
@@ -86,6 +88,9 @@ const PRESET_ET = {
   "Smudge cell": "Purunenud rakk (Gumprechti vari)", "Band + segmented neutrophil": "Kepp- ja segmenttuumne neutrofiil",
   "Eosinophil (all stages)": "Eosinofiil (kõik astmed)", "Plasma cell": "Plasmarakk",
   "Pro/basophilic erythroblast": "Pro-/basofiilne erütroblast", "Poly/orthochromatic erythroblast": "Polü-/ortokromaatne erütroblast",
+  "Total neutrophils": "Neutrofiilid kokku", "Total lymphocytes": "Lümfotsüüdid kokku",
+  "Immature granulocytes (IG)": "Ebaküpsed granulotsüüdid (IG)", "Granulocytic series (myeloid)": "Granulopoees (müeloidne rida)",
+  "Erythroid precursors": "Erütropoees (erütroidsed eellased)", "M:E ratio": "M:E suhe",
 };
 const PRESET_ABBR_ET = { Seg: "Seg", Band: "Kepp", Lym: "Lü", Mono: "Mono", Eos: "Eo", Baso: "Ba", Meta: "Meta", Myelo: "Müelo", Pro: "Pro", Blast: "Blast", RL: "RL", Oth: "Muu", NRBC: "NRBC", Smudge: "Pur", Neut: "Neut", Plasma: "Plasma", EryE: "EryV", EryL: "EryH" };
 
@@ -97,8 +102,25 @@ export function presetProfiles(lang = "en") {
     ...p,
     name: PRESET_ET[p.name] || p.name,
     cells: p.cells.map((c) => ({ ...c, name: PRESET_ET[c.name] || c.name, abbr: PRESET_ABBR_ET[c.abbr] || c.abbr })),
+    groups: p.groups.map((g) => ({ ...g, name: PRESET_ET[g.name] || g.name })),
+    ratios: p.ratios.map((r) => ({ ...r, name: PRESET_ET[r.name] || r.name })),
   }));
 }
+
+// Sum rows reported in addition to the individual cells (common haematology practice):
+// total neutrophils (segmented + band), total lymphocytes (incl. reactive/variant) and
+// immature granulocytes, IG (promyelocytes + myelocytes + metamyelocytes; blasts are reported on their own).
+const WBC_GROUPS = [
+  { id: "neut_total", name: "Total neutrophils", cells: ["neut", "band"] },
+  { id: "lymph_total", name: "Total lymphocytes", cells: ["lymph", "rl"] },
+  { id: "ig", name: "Immature granulocytes (IG)", cells: ["pro", "myelo", "meta"] },
+];
+// Marrow: granulocytic (myeloid) series and erythroid precursors give the M:E ratio.
+const MARROW_GROUPS = [
+  { id: "myeloid", name: "Granulocytic series (myeloid)", cells: ["blast", "pro", "myelo", "meta", "neut", "eos", "baso"] },
+  { id: "erythroid", name: "Erythroid precursors", cells: ["ery_early", "ery_late"] },
+  { id: "ig", name: "Immature granulocytes (IG)", cells: ["pro", "myelo", "meta"] },
+];
 
 function presetProfilesEn() {
   const wbc = [
@@ -133,15 +155,34 @@ function presetProfilesEn() {
     cell("other", "Other", "Oth", "NumpadMultiply"),
   ];
   return [
-    baseProfile("wbc100", "WBC differential (100)", 100, wbc),
-    baseProfile("wbc200", "WBC differential (200)", 200, wbc.map((c) => ({ ...c }))),
+    baseProfile("wbc100", "WBC differential (100)", 100, wbc, { groups: WBC_GROUPS }),
+    baseProfile("wbc200", "WBC differential (200)", 200, wbc.map((c) => ({ ...c })), { groups: WBC_GROUPS }),
     baseProfile("marrow500", "Bone marrow differential (500)", 500, marrow, {
       milestones: [{ every: 50, sound: "double" }, { every: 100, sound: "triple" }, { every: 250, sound: "quad" }],
+      groups: MARROW_GROUPS,
+      ratios: [{ id: "me", name: "M:E ratio", num: "myeloid", den: "erythroid" }],
     }),
   ];
 }
 
 // ---------------------------------------------------------------- normalisation and validation
+
+/**
+ * The preset sum rows for a profile saved before they existed: matched by profile id (also
+ * copies such as "wbc100_copy"), in the language of its cell names, keeping only rows whose
+ * cells all still exist.
+ */
+function defaultsFor(id, cells) {
+  const base = presetProfilesEn().find((p) => id === p.id || id.startsWith(`${p.id}_`));
+  if (!base) return null;
+  const etOnly = new Set(Object.entries(PRESET_ET).filter(([en, et]) => en !== et).map(([, et]) => et));
+  const estonian = cells.some((c) => etOnly.has(c.name));
+  const src = estonian ? presetProfiles("et").find((p) => p.id === base.id) : base;
+  const have = new Set(cells.map((c) => c.id));
+  const groups = src.groups.filter((g) => g.cells.every((c) => have.has(c)));
+  const kept = new Set(groups.map((g) => g.id));
+  return { groups, ratios: src.ratios.filter((r) => kept.has(r.num) && kept.has(r.den)) };
+}
 
 const intOrNull = (v, min, max) => {
   if (v === null || v === undefined || v === "") return null;
@@ -188,8 +229,36 @@ export function normalizeProfile(raw, index = 0) {
       sound: SOUND_IDS.includes(m && m.sound) ? m.sound : "double",
       once: !!(m && m.once === true), // true: only at exactly this count; false: at every multiple
     }));
+  const id = slug(p.id) || `profile${index + 1}`;
+  let rawGroups = p.groups;
+  let rawRatios = p.ratios;
+  if (!Array.isArray(rawGroups)) {
+    // Saved before sum rows existed: take them from the preset this profile came from.
+    const src = defaultsFor(id, normCells);
+    rawGroups = src ? src.groups : [];
+    rawRatios = src ? src.ratios : [];
+  }
+  const cellIds = new Set(normCells.map((c) => c.id));
+  const seenG = new Set();
+  const groups = rawGroups.slice(0, 12).map((g, i) => {
+    const o = g && typeof g === "object" ? g : {};
+    let gid = slug(o.id) || `group${i + 1}`;
+    while (seenG.has(gid)) gid = `${gid}_${i}`;
+    seenG.add(gid);
+    return {
+      id: gid,
+      name: str(o.name, 60),
+      cells: [...new Set((Array.isArray(o.cells) ? o.cells : []).map((c) => String(c)))].filter((c) => cellIds.has(c)),
+    };
+  });
+  const ratios = (Array.isArray(rawRatios) ? rawRatios : []).slice(0, 6).map((r, i) => {
+    const o = r && typeof r === "object" ? r : {};
+    return { id: slug(o.id) || `ratio${i + 1}`, name: str(o.name, 60), num: str(o.num, 40), den: str(o.den, 40) };
+  });
   return {
-    id: slug(p.id) || `profile${index + 1}`,
+    id,
+    groups,
+    ratios,
     name: str(p.name, 80) || `Profile ${index + 1}`,
     limit: intOrNull(p.limit, 1, MAX_LIMIT),
     warnBefore: intOrNull(p.warnBefore, 0, MAX_LIMIT) || 0,
@@ -246,6 +315,20 @@ export function validateProfile(p, tr = fill) {
     everies.add(k);
   });
   if (p.limit !== null && p.warnBefore >= p.limit) errors.push(tr("The warning must come before the end of the count."));
+  const groupIds = new Set();
+  (p.groups || []).forEach((g) => {
+    if (!g.name) errors.push(tr("Every sum row needs a name."));
+    if (!g.cells.length) errors.push(tr("{name}: choose at least one cell type.", { name: g.name || tr("Sum row") }));
+    g.cells.forEach((id) => {
+      const c = p.cells.find((x) => x.id === id);
+      if (c && !c.inTotal) errors.push(tr("{name}: only cell types counted in the total can be added up ({cell} is not).", { name: g.name || tr("Sum row"), cell: c.name }));
+    });
+    groupIds.add(g.id);
+  });
+  (p.ratios || []).forEach((r) => {
+    if (!r.name) errors.push(tr("Every ratio needs a name."));
+    if (!groupIds.has(r.num) || !groupIds.has(r.den) || r.num === r.den) errors.push(tr("{name}: choose two different sum rows.", { name: r.name || tr("Ratio") }));
+  });
   return [...new Set(errors)];
 }
 
@@ -465,33 +548,52 @@ export function results(profile, counts, wbc = null, decimals = 2) {
     return { id: c.id, name: c.name, abbr: c.abbr, count, inTotal: false, nrbc: c.nrbc, pct: null, per100: round(per100), absolute: null };
   });
   const correctedWbc = w !== null && nrbcPer100 !== null && nrbcPer100 > 0 ? round((w * 100) / (100 + nrbcPer100), decimals) : null;
-  return { total, rows, wbc: w, nrbcPer100: round(nrbcPer100), correctedWbc };
+  const groups = (profile.groups || []).filter((g) => g.cells.length).map((g) => {
+    const count = g.cells.reduce((n, id) => n + (profile.cells.some((c) => c.id === id && c.inTotal) ? counts[id] || 0 : 0), 0);
+    const pct = total ? (count / total) * 100 : 0;
+    return { id: g.id, name: g.name, count, pct: round(pct), absolute: w === null ? null : round((w * pct) / 100, decimals) };
+  });
+  const ratios = (profile.ratios || []).map((r) => {
+    const a = groups.find((g) => g.id === r.num);
+    const b = groups.find((g) => g.id === r.den);
+    return { id: r.id, name: r.name, value: a && b && b.count > 0 ? round(a.count / b.count, 2) : null };
+  }).filter((r) => r.name);
+  return { total, rows, groups, ratios, wbc: w, nrbcPer100: round(nrbcPer100), correctedWbc };
 }
 
 const fmt = (v) => (v === null || v === undefined ? "" : String(v));
 
-export function reportText({ profileName, sampleId, finishedAt, finishedEarly, limit, unit = DEFAULT_UNIT }, res) {
+export function reportText({ profileName, sampleId, finishedAt, finishedEarly, limit, unit = DEFAULT_UNIT, decimals = 2 }, res, tr = fill) {
   const lines = [];
-  lines.push(`${profileName}${sampleId ? ` — sample ${sampleId}` : ""}`);
+  const num = (v) => v.toFixed(decimals);
+  lines.push(`${profileName}${sampleId ? ` — ${tr("sample")} ${sampleId}` : ""}`);
   if (finishedAt) lines.push(new Date(finishedAt).toLocaleString());
-  lines.push(`Counted: ${res.total}${limit ? ` of ${limit}` : ""}${finishedEarly ? " (stopped early)" : ""}`);
+  lines.push(`${tr("Counted")}: ${res.total}${limit ? ` / ${limit}` : ""}${finishedEarly ? ` (${tr("stopped early")})` : ""}`);
   lines.push("");
-  const width = Math.max(...res.rows.map((r) => r.name.length), 10);
+  const width = Math.max(...res.rows.map((r) => r.name.length), ...(res.groups || []).map((g) => g.name.length), 10);
   for (const r of res.rows) {
     if (r.inTotal) {
-      const abs = r.absolute === null ? "" : `   ${r.absolute} ${unit}`;
+      const abs = r.absolute === null ? "" : `   ${num(r.absolute)} ${unit}`;
       lines.push(`${r.name.padEnd(width)}  ${String(r.count).padStart(4)}  ${r.pct.toFixed(1).padStart(5)} %${abs}`);
     }
+  }
+  if ((res.groups || []).length) {
+    lines.push("");
+    for (const g of res.groups) {
+      const abs = g.absolute === null ? "" : `   ${num(g.absolute)} ${unit}`;
+      lines.push(`${g.name.padEnd(width)}  ${String(g.count).padStart(4)}  ${g.pct.toFixed(1).padStart(5)} %${abs}`);
+    }
+    for (const r of res.ratios || []) lines.push(`${r.name.padEnd(width)}  ${r.value === null ? "—" : `${r.value.toFixed(2)} : 1`}`);
   }
   const extra = res.rows.filter((r) => !r.inTotal);
   if (extra.length) {
     lines.push("");
-    for (const r of extra) lines.push(`${r.name.padEnd(width)}  ${String(r.count).padStart(4)}  ${r.per100.toFixed(1).padStart(5)} /100 counted`);
+    for (const r of extra) lines.push(`${r.name.padEnd(width)}  ${String(r.count).padStart(4)}  ${r.per100.toFixed(1).padStart(5)} /100 ${tr("counted")}`);
   }
   if (res.wbc !== null) {
     lines.push("");
     lines.push(`WBC: ${res.wbc} ${unit}`);
-    if (res.correctedWbc !== null) lines.push(`NRBC-corrected WBC: ${res.correctedWbc} ${unit}`);
+    if (res.correctedWbc !== null) lines.push(`${tr("NRBC-corrected WBC")}: ${num(res.correctedWbc)} ${unit}`);
   }
   return lines.join("\n");
 }
@@ -504,16 +606,17 @@ const csvCell = (v) => {
 };
 
 export function reportCsv(entries) {
-  const header = ["finished", "profile", "sample", "cell", "count", "percent", "per_100_counted", "absolute", "total", "limit", "wbc", "corrected_wbc", "unit", "stopped_early"];
+  const header = ["finished", "profile", "sample", "cell", "count", "percent", "per_100_counted", "absolute", "total", "limit", "wbc", "corrected_wbc", "unit", "stopped_early", "row_type"];
   const out = [header.join(",")];
   for (const e of entries) {
     const res = results(e.profile, e.counts, e.wbc, e.decimals ?? 2);
-    for (const r of res.rows) {
-      out.push([
-        e.finishedAt ? new Date(e.finishedAt).toISOString() : "", e.profile.name, e.sampleId || "", r.name, r.count,
-        r.pct, r.per100, r.absolute, res.total, e.profile.limit, res.wbc, res.correctedWbc, e.unit || DEFAULT_UNIT, e.finishedEarly ? "yes" : "no",
-      ].map(csvCell).join(","));
-    }
+    const common = (name, count, pct, per100, absolute, type) => [
+      e.finishedAt ? new Date(e.finishedAt).toISOString() : "", e.profile.name, e.sampleId || "", name, count,
+      pct, per100, absolute, res.total, e.profile.limit, res.wbc, res.correctedWbc, e.unit || DEFAULT_UNIT, e.finishedEarly ? "yes" : "no", type,
+    ].map(csvCell).join(",");
+    for (const r of res.rows) out.push(common(r.name, r.count, r.pct, r.per100, r.absolute, r.inTotal ? "cell" : r.nrbc ? "nrbc" : "extra"));
+    for (const g of res.groups) out.push(common(g.name, g.count, g.pct, null, g.absolute, "sum"));
+    for (const r of res.ratios) out.push(common(r.name, r.value, null, null, null, "ratio"));
   }
   return out.join("\r\n") + "\r\n";
 }

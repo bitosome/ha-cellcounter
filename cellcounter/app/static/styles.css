@@ -396,3 +396,15 @@ details.more .toolbar + .toolbar { margin-top: .5rem; }
 .unitpick { min-height: 2.3rem; font-weight: 600; }
 .testbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem; font-size: .9rem; }
 #overlay { z-index: 4; }
+
+/* sum rows */
+.table tr.grouprow td { font-weight: 650; background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.table tr.grouprow.first td { border-top: 2px solid var(--line-strong); }
+.groupsline { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+.groupsline .chip { font-size: .82rem; padding: .15rem .65rem; }
+.groups { display: flex; flex-direction: column; gap: .8rem; margin-bottom: .8rem; }
+.grouped { background: var(--surface-2); border-radius: var(--radius-sm); padding: .7rem .8rem; display: flex; flex-direction: column; gap: .55rem; }
+.grouped .gname { flex: 1; background-color: var(--surface); font-weight: 600; }
+.grouped .chipbtn { background: var(--surface); }
+.ratios { margin-top: 1rem; display: flex; flex-direction: column; gap: .5rem; }
+.ratios h3 { margin: 0; }

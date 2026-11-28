@@ -162,7 +162,9 @@ function profileView(p) {
         h("td", { text: String(c.name ?? "") }), h("td", { text: String(c.abbr ?? "") }),
         h("td", {}, h("kbd", { text: keyLabel(c.key) })),
         h("td", { text: c.nrbc ? "NRBC" : c.inTotal === false ? "extra" : "total" }),
-        h("td", { text: c.limit ?? "" }), h("td", { text: c.tone === null || c.tone === undefined ? "auto" : String(c.tone + 1) })))))));
+        h("td", { text: c.limit ?? "" }), h("td", { text: c.tone === null || c.tone === undefined ? "auto" : String(c.tone + 1) }))))),
+    Array.isArray(p.groups) && p.groups.length ? h("p", { class: "muted" }, "Sum rows: ", p.groups.map((g) => `${g.name} = ${(g.cells || []).map((id) => (cells.find((c) => c.id === id) || {}).abbr || id).join(" + ")}`).join(" · ")) : null,
+    Array.isArray(p.ratios) && p.ratios.length ? h("p", { class: "muted" }, "Ratios: ", p.ratios.map((r) => r.name).join(" · ")) : null));
 }
 
 function detailView(d) {
