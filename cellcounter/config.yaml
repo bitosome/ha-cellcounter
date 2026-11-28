@@ -1,0 +1,17 @@
+name: Cell Counter
+version: "0.1.0"
+slug: cellcounter
+description: Keyboard-driven haematology cell counter with audio feedback, for counting without looking at the screen
+url: https://github.com/bitosome/ha-cellcounter
+arch: [amd64, aarch64]
+init: false
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:counter
+panel_title: Cell Counter
+panel_admin: false
+backup: hot
+options:
+  log_level: info
+schema:
+  log_level: list(debug|info|warning|error)

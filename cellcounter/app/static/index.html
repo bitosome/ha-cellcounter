@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0f1218">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Cell Counter</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top noprint">
+    <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><span>Cell Counter</span></div>
+    <label class="profile-pick"><span class="sr-only">Profile</span><select id="profile"></select></label>
+    <nav aria-label="Pages">
+      <button data-view="count">Count</button>
+      <button data-view="profiles">Profiles</button>
+      <button data-view="history">Results</button>
+      <button data-view="settings">Settings</button>
+      <button data-view="help">Help</button>
+    </nav>
+  </header>
+  <main>
+    <div id="view-count" class="view"></div>
+    <div id="view-profiles" class="view" hidden></div>
+    <div id="view-history" class="view" hidden></div>
+    <div id="view-settings" class="view" hidden></div>
+    <div id="view-help" class="view" hidden></div>
+  </main>
+  <div id="overlay" class="overlay noprint" hidden></div>
+  <div id="toast" class="toast noprint" role="status" hidden></div>
+  <div id="live" class="sr-only" aria-live="polite"></div>
+  <noscript><p class="noscript">Cell Counter needs JavaScript.</p></noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

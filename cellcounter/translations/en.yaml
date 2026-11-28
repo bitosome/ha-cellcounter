@@ -1,0 +1,4 @@
+configuration:
+  log_level:
+    name: Log level
+    description: How much the server writes to the app log. It never logs counts; it stores none.
