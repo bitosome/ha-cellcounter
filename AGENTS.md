@@ -22,6 +22,7 @@ precedence over this file.
 - Mutating API calls require `X-Requested-With: cellcounter` (CSRF guard); keep CORS off.
 - Interface text: wrap every user-visible string in `t("English text")` (`static/i18n.js`) and add its Estonian translation to `ET`; placeholders `{name}`. `tests/i18n.test.mjs` fails on a missing translation, a mismatched placeholder, a bare string passed to a UI helper, or a variable named `t`. Module-level label constants are translated where they are used. The admin console is English only.
 - Feedback (`app/feedback.py`, `/data/feedback.json`): signed-in users only, rate-limited; admin API lists, marks done, deletes. The LLM prompt fences user text in `<feedback>` tags as data.
+- Training interpretation (`static/interpret.js`): teaching aid only. Keep it out of Copy/CSV/Print, keep the disclaimer, and never present it as a diagnosis or add it to reports (EU IVDR). Every rule needs a cited source and a test in `tests/interpret.test.mjs`; texts go through `tr()` and need Estonian.
 - Counting rules belong in `static/core.js` (pure, tested). The interface only turns events into sound and display.
 - Keys are `KeyboardEvent.code` values (physical keys, Num Lock-independent). Never switch to `key`.
 - Insert user text with text nodes only; keep the CSP free of `unsafe-inline`.

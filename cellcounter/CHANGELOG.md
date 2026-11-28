@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0
+
+- Training aid under the results: a collapsed section "Training: possible interpretation" that
+  lists what the findings may suggest and the usual next steps (blood: blasts, left shift,
+  leukoerythroblastic picture, CML pattern, neutrophils, lymphocytes, reactive lymphocytes,
+  monocytes, eosinophils, basophils, NRBC, smudge cells; marrow: blast bands, plasma cells, M:E
+  ratio, erythroid predominance, promyelocytes). Uses absolute counts when a WBC is entered.
+  Based on WHO 2022, ICC 2022, ELN, iwCLL, IMWG and adult reference intervals in ×10⁹/L.
+  For teaching only: marked as such, never copied, exported or printed, and can be switched off
+  in Settings → Results. English and Estonian.
+
 ## 0.5.2
 
 - Short names ("Lühend") are short key labels that fit keypad stickers: mostly one letter, two

@@ -6,6 +6,7 @@ import { SOUND_LABELS } from "../cellcounter/app/static/audio.js";
 
 const app = readFileSync(new URL("../cellcounter/app/static/app.js", import.meta.url), "utf8");
 const core = readFileSync(new URL("../cellcounter/app/static/core.js", import.meta.url), "utf8");
+const rules = readFileSync(new URL("../cellcounter/app/static/interpret.js", import.meta.url), "utf8");
 const unescape = (s) => s.replace(/\\"/g, '"');
 const keysIn = (src, fn) => [...src.matchAll(new RegExp(`\\b${fn}\\("((?:[^"\\\\]|\\\\.)*)"`, "g"))].map((m) => unescape(m[1]));
 const constants = (name) => {
@@ -19,7 +20,7 @@ const helpStrings = [...helpBody.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => un
 
 test("every interface string has an Estonian translation", () => {
   const keys = new Set([
-    ...keysIn(app, "t"), ...helpStrings, ...keysIn(core, "tr"), ...Object.values(SOUND_LABELS),
+    ...keysIn(app, "t"), ...helpStrings, ...keysIn(core, "tr"), ...keysIn(rules, "tr"), "Urgent review", "Abnormal", "Note", ...Object.values(SOUND_LABELS),
     ...constants("SYNC_TEXT"), ...constants("ROLE_OPTIONS"), ...constants("SETTINGS_TABS"),
     "Count", "Results", "Settings", "Feedback", "Help", "Send feedback", "Account",
   ]);

@@ -3,6 +3,7 @@
 import * as core from "./core.js";
 import { Feedback, SOUND_LABELS, TONE_COUNT, cellPitch, toneName } from "./audio.js";
 import * as store from "./storage.js";
+import { interpret } from "./interpret.js";
 import { t, setLang, getLang, detectLang, translatePage, LANGS } from "./i18n.js";
 
 const feedback = new Feedback();
@@ -711,7 +712,26 @@ function renderResults(entry, live) {
     const corrected = res.correctedWbc !== null
       ? h("div", { class: "callout" }, h("span", { text: t("NRBC-corrected WBC") }), h("strong", { text: `${res.correctedWbc.toFixed(dec)} ${unit}` }))
       : null;
-    return [meta, corrected, table];
+    return [meta, corrected, table, trainingSection()];
+  };
+
+  // Training aid (interpret.js): collapsed by default, never printed, copied or exported.
+  let trainingOpen = false;
+  const LEVELS = { urgent: "Urgent review", abnormal: "Abnormal", info: "Note" };
+  const trainingSection = () => {
+    if (state.settings.training === false) return null;
+    const r = interpret(entry.profile, entry.counts, entry.wbc, unit, t);
+    const box = h("details", { class: "training noprint", open: trainingOpen, ontoggle: (e) => { trainingOpen = e.currentTarget.open; } },
+      h("summary", { onclick: (e) => { trainingOpen = !e.currentTarget.parentElement.open; } }, h("span", { text: t("Training: possible interpretation") }), h("span", { class: "tag", text: t("training only") })),
+      h("p", { class: "notice", text: t("For training only. This is not a diagnosis and must not be used for patient care or in reports. A differential count alone cannot establish a diagnosis: that needs the clinical picture, the full blood count, expert morphology and, where indicated, flow cytometry, genetics and histology.") }),
+      r.kind
+        ? [h("ul", { class: "findings" }, r.findings.map((f) => h("li", { class: `finding ${f.level}` },
+          h("div", { class: "finding-head" }, h("span", { class: "level", text: t(LEVELS[f.level]) }), h("strong", { text: f.title })),
+          h("p", { text: f.text })))),
+        h("ul", { class: "training-notes" }, r.notes.map((x) => h("li", { text: x }))),
+        h("p", { class: "muted small", text: t("Based on: WHO classification of haematolymphoid tumours, 5th edition (2022), ICC 2022, ELN 2022 (AML) and ELN 2020 (CML), iwCLL 2018, IMWG 2014, ICSH recommendations, and Dacie & Lewis Practical Haematology.") })]
+        : h("p", { class: "muted", text: t("The training interpretation works with the built-in cell types of the WBC differential and bone marrow profiles.") }));
+    return box;
   };
 
   const body = h("div", {});
@@ -1160,6 +1180,7 @@ function renderResultsPanel() {
     srow(t("Or type your own unit"), null, custom),
     srow(t("Decimals"), t("For absolute counts and the corrected WBC."), seg([[0, "0"], [1, "1"], [2, "2"], [3, "3"]], dec, (v) => set("wbcDecimals", v), t("Decimals"))),
     h("p", { class: "example", text: t("Example: WBC {wbc} {unit}, neutrophils 60% → {abs} {unit}", { wbc, unit, abs: (wbc * 0.6).toFixed(dec) }) }),
+    srow(t("Training interpretation under results"), t("A collapsed section listing what the findings may suggest. For learning only; never part of copied, exported or printed results."), toggle(s.training !== false, (v) => set("training", v), t("Training interpretation under results"))),
     h("p", { class: "sec-foot", text: t("Finished results keep the unit they were counted with. You can also change the unit next to the WBC box in a result.") }))];
 }
 
@@ -1322,6 +1343,7 @@ function renderHelp() {
       "When the count is complete, a table appears under the cells: how many of each cell type, and the percentage.",
       "Type the white blood cell count (WBC) from the analyser into the WBC box. The app then shows the absolute number of each cell type, in the same unit. The unit (for example ×10⁹/L or ×10⁶/L) can be changed right next to the box.",
       "If you counted nucleated red blood cells (NRBC), the app also shows the NRBC-corrected WBC.",
+      "Under the table is a closed section \"Training: possible interpretation\". Open it to read what the findings may suggest and which tests usually follow. It is for learning only: it is not a diagnosis, and it is never copied, exported or printed. It can be switched off in Settings → Results.",
       "Below the cell rows come the sum rows, for example Total neutrophils (segmented + band), Total lymphocytes (with reactive lymphocytes) and Immature granulocytes (promyelocytes + myelocytes + metamyelocytes). The bone marrow profile also shows the granulocytic and erythroid series and the M:E ratio. The same totals are shown live under the progress bar while you count.",
       "Copy copies the result as text, to paste into the laboratory system. CSV saves a file for Excel. Print prints the result.",
       "The Results page lists the counts finished on this computer. Click a row to open it again. These results are kept only on this computer, so always copy them into the laboratory information system.")],

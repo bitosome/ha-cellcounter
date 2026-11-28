@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   lang: "",                // "" = from the browser; "en" | "et"
   wbcUnit: "×10⁹/L",       // label for the WBC and absolute counts
   wbcDecimals: 2,          // decimals for absolute counts and corrected WBC
+  training: true,          // collapsed training interpretation under results
   activeProfile: "wbc100",
   settingsTab: "cells",    // cells | sound | results | general
 });

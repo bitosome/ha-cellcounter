@@ -92,6 +92,22 @@ adds the granulocytic (myeloid) series, the erythroid precursors and the **M:E r
 in Settings → Cells & keys → Sum rows in the results; only cell types counted in the total can be
 added up.
 
+## Training interpretation
+
+Under the result table is a collapsed section **Training: possible interpretation**. It applies
+simple, published rules to the finished count and lists what the findings may suggest and which
+investigations usually follow, each marked *Urgent review*, *Abnormal* or *Note*. Absolute counts
+are used when a WBC is entered (any recognised unit is converted to ×10⁹/L); otherwise only
+percentages, with a warning. A precision note shows how uncertain percentages are for the number
+of cells counted.
+
+It is **for teaching only**: it is not a diagnosis, is not intended for patient care, and is never
+part of Copy, CSV or Print. It works with the built-in cell types (recognised by their ids), uses
+adult reference intervals (Dacie & Lewis) and thresholds from WHO 5th ed. (2022), ICC 2022, ELN,
+iwCLL 2018 and IMWG 2014; the rules are in `static/interpret.js` with tests in
+`tests/interpret.test.mjs`. Switch it off in Settings → Results. Software that proposes diagnoses
+from patient results can fall under the EU IVDR (2017/746); keep this section a training aid.
+
 ## Feedback
 
 The **Feedback** button in the header sends a message to the administrator with the username, the

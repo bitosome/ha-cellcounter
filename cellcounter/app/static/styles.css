@@ -429,3 +429,22 @@ details.more .toolbar + .toolbar { margin-top: .5rem; }
 .groupsline .chip { display: inline-flex; align-items: center; gap: .35rem; }
 .groupsline .infotip { width: 1rem; height: 1rem; font-size: .66rem; }
 @media print { .infotip { display: none; } }
+
+/* training interpretation */
+.training { margin-top: 1.2rem; border-top: 1px solid var(--line); padding-top: .8rem; max-width: 860px; }
+.training > summary { cursor: pointer; display: flex; align-items: center; gap: .6rem; font-weight: 600; list-style: none; padding: .3rem 0; }
+.training > summary::-webkit-details-marker { display: none; }
+.training > summary::before { content: "▸"; color: var(--muted); }
+.training[open] > summary::before { content: "▾"; }
+.training > summary .tag { margin-left: 0; color: var(--warn); border-color: currentColor; }
+.training .notice { margin: .6rem 0 .9rem; }
+.findings { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .6rem; }
+.finding { border-left: 3px solid var(--line-strong); background: var(--surface-2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: .6rem .9rem; }
+.finding.urgent { border-left-color: var(--danger); }
+.finding.abnormal { border-left-color: var(--warn); }
+.finding-head { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; margin-bottom: .2rem; }
+.finding .level { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; color: var(--muted); }
+.finding.urgent .level { color: var(--danger); }
+.finding.abnormal .level { color: var(--warn); }
+.finding p { font-size: .92rem; line-height: 1.5; }
+.training-notes { margin: .9rem 0 .5rem; padding-left: 1.2rem; color: var(--muted); font-size: .85rem; display: flex; flex-direction: column; gap: .25rem; }

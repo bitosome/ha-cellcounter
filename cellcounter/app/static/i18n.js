@@ -311,6 +311,112 @@ const ET = {
   "Added as \"{name}\" because a profile with that name already exists.": "Lisatud nimega „{name}”, sest sama nimega profiil on juba olemas.",
   "Sum of: {cells}": "Summa: {cells}.", "Percentage of all {n} counted cells.": "Protsent kõigist {n} loendatud rakust.",
   "{a} divided by {b}.": "Suhe: {a} ÷ {b}.",
+  // training interpretation (0.6)
+  "Training: possible interpretation": "Õppeotstarbeline: võimalik tõlgendus", "training only": "ainult õppeks",
+  "Urgent review": "Kiire ülevaatus", "Abnormal": "Kõrvalekalle", "Note": "Märkus", "relative": "suhteline",
+  "For training only. This is not a diagnosis and must not be used for patient care or in reports. A differential count alone cannot establish a diagnosis: that needs the clinical picture, the full blood count, expert morphology and, where indicated, flow cytometry, genetics and histology.":
+    "Ainult õppeotstarbeks. See ei ole diagnoos ja seda ei tohi kasutada patsiendi ravis ega vastustes. Ainuüksi leukogrammi põhjal diagnoosi panna ei saa: selleks on vaja kliinilist pilti, hemogrammi, kogenud morfoloogi hinnangut ning vajaduse korral voolutsütomeetriat, geneetilisi uuringuid ja histoloogiat.",
+  "Based on: WHO classification of haematolymphoid tumours, 5th edition (2022), ICC 2022, ELN 2022 (AML) and ELN 2020 (CML), iwCLL 2018, IMWG 2014, ICSH recommendations, and Dacie & Lewis Practical Haematology.":
+    "Alused: WHO hematolümfoidsete kasvajate klassifikatsioon, 5. väljaanne (2022), ICC 2022, ELN 2022 (ÄML) ja ELN 2020 (KML), iwCLL 2018, IMWG 2014, ICSH soovitused ning Dacie & Lewis „Practical Haematology”.",
+  "The training interpretation works with the built-in cell types of the WBC differential and bone marrow profiles.":
+    "Õppeotstarbeline tõlgendus töötab leukogrammi ja luuüdi profiilide sisseehitatud rakutüüpidega.",
+  "Training interpretation under results": "Õppeotstarbeline tõlgendus tulemuste all",
+  "A collapsed section listing what the findings may suggest. For learning only; never part of copied, exported or printed results.":
+    "Kokkupandud jaotis, mis loetleb, millele leiud võivad viidata. Ainult õppimiseks; seda ei lisata kunagi kopeeritud, eksporditud ega prinditud tulemustele.",
+  "Under the table is a closed section \"Training: possible interpretation\". Open it to read what the findings may suggest and which tests usually follow. It is for learning only: it is not a diagnosis, and it is never copied, exported or printed. It can be switched off in Settings → Results.":
+    "Tabeli all on suletud jaotis „Õppeotstarbeline: võimalik tõlgendus”. Ava see, et lugeda, millele leiud võivad viidata ja millised uuringud tavaliselt järgnevad. See on ainult õppimiseks: see ei ole diagnoos ning seda ei kopeerita, ekspordita ega prindita. Selle saab välja lülitada menüüs Seaded → Tulemused.",
+  "If these are abnormal promyelocytes (heavy granulation, Auer rods, faggot cells, bilobed nuclei), suspect acute promyelocytic leukaemia (APL): a medical emergency because of bleeding from DIC. ELN: start ATRA on suspicion and confirm PML::RARA urgently.":
+    "Kui need on ebanormaalsed promüelotsüüdid (rohke granulatsioon, Aueri kepikesed, kepikeste kimpudega rakud, kahesagaralised tuumad), kahtlusta ägedat promüelotsütaarset leukeemiat (APL): DIK-ist tingitud veritsusohu tõttu on see erakorraline seisund. ELN: alusta ATRA-ravi juba kahtluse korral ja kinnita PML::RARA kiiresti.",
+  "Allergy and atopy (asthma, eczema), drugs, parasitic infection, skin disease; less often vasculitis, lymphoma or adrenal insufficiency.":
+    "Allergia ja atoopia (astma, ekseem), ravimid, parasitaarne infektsioon, nahahaigused; harvem vaskuliit, lümfoom või neerupealiste puudulikkus.",
+  "Blasts {pct}% (≥20%)": "Blaste {pct}% (≥20%)",
+  "Meets the blast threshold for acute leukaemia (WHO 2022 and ICC 2022: ≥20%; fewer with certain defining genetic abnormalities). Urgent: senior morphology review, flow cytometry, cytogenetics and molecular tests. Look for Auer rods and abnormal promyelocytes (APL).":
+    "Vastab ägeda leukeemia blastide piirile (WHO 2022 ja ICC 2022: ≥20%; teatud määratlevate geneetiliste muutuste korral piisab vähemast). Kiiresti: kogenud morfoloogi hinnang, voolutsütomeetria, tsütogeneetika ja molekulaaruuringud. Otsi Aueri kepikesi ja ebanormaalseid promüelotsüüte (APL).",
+  "Blasts in peripheral blood ({pct}%)": "Blastid perifeerses veres ({pct}%)",
+  "Blasts are not normally seen in adult blood. Consider acute leukaemia, MDS, a myeloproliferative neoplasm (CML, myelofibrosis), marrow infiltration, or regeneration and G-CSF effect. Needs prompt review by a haematologist and usually a bone marrow examination.":
+    "Täiskasvanu veres blaste tavaliselt ei ole. Mõtle ägedale leukeemiale, MDS-ile, müeloproliferatiivsele kasvajale (KML, müelofibroos), luuüdi infiltratsioonile või regeneratsioonile ja G-CSF-i toimele. Vajab kiiret hematoloogi hinnangut ja enamasti luuüdi uuringut.",
+  "Many promyelocytes ({pct}%)": "Palju promüelotsüüte ({pct}%)",
+  "Leukoerythroblastic picture": "Leukoerütroblastne verepilt",
+  "Immature granulocytes together with nucleated red cells: marrow infiltration (metastatic carcinoma, lymphoma, leukaemia), primary myelofibrosis (look for teardrop cells), severe sepsis, haemolysis or hypoxia. A bone marrow examination is often needed.":
+    "Ebaküpsed granulotsüüdid koos tuumaga erütrotsüütidega: luuüdi infiltratsioon (kartsinoomi metastaasid, lümfoom, leukeemia), primaarne müelofibroos (otsi pisarakujulisi erütrotsüüte), raske sepsis, hemolüüs või hüpoksia. Sageli on vaja luuüdi uuringut.",
+  "Pattern compatible with CML": "KML-ile sobiv leid",
+  "Marked left shift with basophilia (often with a myelocyte and neutrophil peak and eosinophilia) suggests chronic myeloid leukaemia. Confirm with BCR::ABL1 by FISH or RT-PCR (ELN 2020). Basophils ≥20% or blasts ≥20% indicate advanced disease.":
+    "Väljendunud vasakule nihe koos basofiiliaga (sageli müelotsüütide ja neutrofiilide ülekaalu ning eosinofiiliaga) viitab kroonilisele müeloidleukeemiale. Kinnita BCR::ABL1 määramisega FISH- või RT-PCR-meetodil (ELN 2020). Basofiile ≥20% või blaste ≥20% viitab kaugelearenenud haigusele.",
+  "Left shift (bands {band}%, immature granulocytes {ig}%)": "Vasakule nihe (kepptuumseid {band}%, ebaküpseid granulotsüüte {ig}%)",
+  "Most often bacterial infection or inflammation (look for toxic granulation, Döhle bodies and vacuoles); also G-CSF, corticosteroids, pregnancy and marrow recovery. If marked or persistent, exclude a myeloproliferative neoplasm.":
+    "Enamasti bakteriaalne infektsioon või põletik (otsi toksilist granulatsiooni, Döhle kehakesi ja vakuoole); samuti G-CSF, kortikosteroidid, rasedus ja luuüdi taastumine. Väljendunud või püsiva leiu korral välista müeloproliferatiivne kasvaja.",
+  "Neutrophilia ({value})": "Neutrofiilia ({value})",
+  "Bacterial infection, inflammation, tissue damage, corticosteroids, stress, smoking, G-CSF. If persistent without a cause, consider a myeloproliferative neoplasm.":
+    "Bakteriaalne infektsioon, põletik, koekahjustus, kortikosteroidid, stress, suitsetamine, G-CSF. Kui püsib ilma selge põhjuseta, mõtle müeloproliferatiivsele kasvajale.",
+  "Neutropenia ({value})": "Neutropeenia ({value})",
+  "Grades (×10⁹/L): under 1.5 mild, under 1.0 moderate, under 0.5 severe, where fever is an emergency. Causes: drugs (chemotherapy, antithyroid drugs, clozapine, metamizole), viral infection, autoimmune disease, B12 or folate deficiency, marrow failure or infiltration. Benign ethnic neutropenia (Duffy-null phenotype) is a normal variant.":
+    "Raskusastmed (×10⁹/L): alla 1,5 kerge, alla 1,0 mõõdukas, alla 0,5 raske – siis on palavik erakorraline seisund. Põhjused: ravimid (keemiaravi, türeostaatikumid, klosapiin, metamisool), viirusinfektsioon, autoimmuunhaigus, B12-vitamiini või folaadi puudus, luuüdi puudulikkus või infiltratsioon. Healoomuline etniline neutropeenia (Duffy-null fenotüüp) on normi variant.",
+  "Lymphocytosis ({value})": "Lümfotsütoos ({value})",
+  "Viral infection (with reactive lymphocytes: EBV, CMV), pertussis, stress, smoking. If persistent in an adult, exclude a lymphoproliferative disorder: CLL needs ≥5 ×10⁹/L clonal B lymphocytes (iwCLL 2018), confirmed by flow cytometry. Look for smudge cells.":
+    "Viirusinfektsioon (reaktiivsete lümfotsüütidega: EBV, CMV), läkaköha, stress, suitsetamine. Kui täiskasvanul püsib, välista lümfoproliferatiivne haigus: KLL-i diagnoosiks on vaja ≥5 ×10⁹/L kloonseid B-lümfotsüüte (iwCLL 2018), mida kinnitab voolutsütomeetria. Otsi purunenud rakke (Gumprechti varje).",
+  "Lymphopenia ({value})": "Lümfopeenia ({value})",
+  "Acute illness, corticosteroids, chemotherapy or radiotherapy, HIV, autoimmune disease (SLE), immunodeficiency.":
+    "Äge haigus, kortikosteroidid, keemia- või kiiritusravi, HIV, autoimmuunhaigus (SLE), immuunpuudulikkus.",
+  "Many reactive lymphocytes ({pct}%)": "Palju reaktiivseid lümfotsüüte ({pct}%)",
+  "Infectious mononucleosis picture: EBV (heterophile antibody test or EBV serology), CMV, acute HIV, toxoplasmosis, viral hepatitis, drug reactions. Reactive cells vary in appearance; a uniform population suggests lymphoma or leukaemia, so use flow cytometry if in doubt.":
+    "Nakkusliku mononukleoosi pilt: EBV (heterofiilsete antikehade test või EBV seroloogia), CMV, äge HIV-infektsioon, toksoplasmoos, viirushepatiit, ravimireaktsioonid. Reaktiivsed rakud on eri kujuga; ühetaoline rakupopulatsioon viitab lümfoomile või leukeemiale, seega kasuta kahtluse korral voolutsütomeetriat.",
+  "Many smudge cells ({n} per 100 leukocytes)": "Palju purunenud rakke ({n} 100 leukotsüüdi kohta)",
+  "Typical of CLL (fragile lymphocytes), but not specific and partly a smear artefact. An albumin-treated smear gives an accurate differential; flow cytometry confirms CLL.":
+    "Iseloomulik KLL-ile (haprad lümfotsüüdid), kuid mittespetsiifiline ja osalt äigepreparaadi artefakt. Albumiiniga töödeldud äigepreparaat annab täpse leukogrammi; KLL-i kinnitab voolutsütomeetria.",
+  "Monocytosis ({value})": "Monotsütoos ({value})",
+  "Chronic infection (tuberculosis, endocarditis), inflammatory disease, recovery after neutropenia. Persistent monocytosis ≥0.5 ×10⁹/L with monocytes ≥10% of leukocytes is the starting criterion for CMML (WHO 2022): look for dysplasia and promonocytes.":
+    "Krooniline infektsioon (tuberkuloos, endokardiit), põletikuline haigus, taastumine pärast neutropeeniat. Püsiv monotsütoos ≥0,5 ×10⁹/L, kui monotsüüte on ≥10% leukotsüütidest, on KMML-i lähtekriteerium (WHO 2022): otsi düsplaasiat ja promonotsüüte.",
+  "Hypereosinophilia ({value})": "Hüpereosinofiilia ({value})",
+  "≥1.5 ×10⁹/L. If persistent, look for organ damage and a cause: parasites (Strongyloides), drugs (DRESS), allergy, vasculitis (EGPA), lymphoma. Exclude clonal disease (FIP1L1::PDGFRA and related rearrangements).":
+    "≥1,5 ×10⁹/L. Kui püsib, otsi elundikahjustust ja põhjust: parasiidid (Strongyloides), ravimid (DRESS), allergia, vaskuliit (EGPA), lümfoom. Välista kloonne haigus (FIP1L1::PDGFRA ja sarnased ümberkorraldused).",
+  "Eosinophilia ({value})": "Eosinofiilia ({value})",
+  "Basophilia ({value})": "Basofiilia ({value})",
+  "Uncommon as a reactive change (allergy, hypothyroidism, ulcerative colitis). Persistent basophilia suggests a myeloproliferative neoplasm, especially CML: test for BCR::ABL1.":
+    "Reaktiivse muutusena harv (allergia, hüpotüreoos, haavandiline koliit). Püsiv basofiilia viitab müeloproliferatiivsele kasvajale, eriti KML-ile: määra BCR::ABL1.",
+  "Nucleated red cells ({n} per 100 leukocytes)": "Tuumaga erütrotsüüdid ({n} 100 leukotsüüdi kohta)",
+  "Abnormal in adults (normal in newborns): severe haemolysis or bleeding, hypoxia, sepsis, marrow infiltration, myelofibrosis, thalassaemia major, after splenectomy. The analyser's WBC may need NRBC correction.":
+    "Täiskasvanul ebanormaalne (vastsündinul normaalne): raske hemolüüs või verejooks, hüpoksia, sepsis, luuüdi infiltratsioon, müelofibroos, suur talasseemia, splenektoomia järgne seisund. Analüsaatori WBC võib vajada NRBC-korrektsiooni.",
+  "Unclassified cells ({pct}%)": "Klassifitseerimata rakud ({pct}%)",
+  "Cells counted as “other” need morphological review, for example plasma cells, lymphoma cells or hairy cells.":
+    "„Muu” alla loendatud rakud vajavad morfoloogilist ülevaatust, näiteks plasmarakud, lümfoomirakud või karvrakud.",
+  "No abnormality by these rules": "Nende reeglite järgi kõrvalekaldeid ei ole",
+  "The differential is within typical adult reference intervals. A normal differential does not exclude disease.":
+    "Leukogramm on täiskasvanute tüüpiliste referentsvahemike piires. Normaalne leukogramm ei välista haigust.",
+  "Adult reference intervals used (×10⁹/L): neutrophils 2.0–7.0, lymphocytes 1.0–3.0, monocytes 0.2–1.0, eosinophils 0.02–0.5, basophils up to 0.1 (Dacie & Lewis). Children, pregnancy and your own laboratory's intervals differ.":
+    "Kasutatud täiskasvanute referentsvahemikud (×10⁹/L): neutrofiilid 2,0–7,0, lümfotsüüdid 1,0–3,0, monotsüüdid 0,2–1,0, eosinofiilid 0,02–0,5, basofiilid kuni 0,1 (Dacie & Lewis). Laste, rasedate ja sinu labori enda vahemikud erinevad.",
+  "No WBC in a recognised unit: only percentages were assessed. Relative changes can mislead; enter the WBC to assess absolute counts.":
+    "WBC puudub või on tundmatus ühikus: hinnati ainult protsente. Suhtelised muutused võivad eksitada; absoluutarvude hindamiseks sisesta WBC.",
+  "Meets the marrow threshold for acute leukaemia (WHO 2022 and ICC 2022; AML with defining genetic abnormalities can be diagnosed with fewer). Lineage by flow cytometry; cytogenetics and molecular genetics for classification and risk (ELN 2022). Promonocytes and, in APL, abnormal promyelocytes count as blast equivalents.":
+    "Vastab ägeda leukeemia luuüdi piirile (WHO 2022 ja ICC 2022; määratlevate geneetiliste muutustega ÄML-i saab diagnoosida ka väiksema blastide arvuga). Rakuliin määratakse voolutsütomeetriaga; klassifitseerimiseks ja riski hindamiseks tsütogeneetika ja molekulaargeneetika (ELN 2022). Promonotsüüdid ja APL-i korral ebanormaalsed promüelotsüüdid arvestatakse blastide ekvivalentidena.",
+  "Blasts {pct}% (10–19%)": "Blaste {pct}% (10–19%)",
+  "MDS with increased blasts 2 (WHO 2022) or MDS/AML (ICC 2022). Exclude regenerating marrow and growth-factor effect; genetic testing is essential.":
+    "MDS suurenenud blastide arvuga 2 (MDS-IB2, WHO 2022) või MDS/ÄML (ICC 2022). Välista taastuv luuüdi ja kasvufaktorite toime; geneetilised uuringud on hädavajalikud.",
+  "Blasts {pct}% (5–9%)": "Blaste {pct}% (5–9%)",
+  "Increased. MDS with increased blasts 1 (WHO 2022) if dysplasia or a clonal marker is present; also regenerating marrow, G-CSF, or residual leukaemia after treatment.":
+    "Suurenenud. MDS suurenenud blastide arvuga 1 (MDS-IB1, WHO 2022), kui esineb düsplaasia või kloonsuse marker; samuti taastuv luuüdi, G-CSF või ravijärgne jääkleukeemia.",
+  "Plasma cells {pct}% (≥10%)": "Plasmarakke {pct}% (≥10%)",
+  "Meets the marrow criterion for multiple myeloma if the plasma cells are clonal (IMWG 2014: ≥10% clonal plasma cells plus a myeloma-defining event such as CRAB features; ≥60% is itself myeloma-defining). Smouldering myeloma has 10–59% without such events. Confirm clonality (kappa/lambda) by flow cytometry or immunohistochemistry; the trephine biopsy may show more.":
+    "Vastab hulgimüeloomi luuüdi kriteeriumile, kui plasmarakud on kloonsed (IMWG 2014: ≥10% kloonseid plasmarakke koos müeloomi määratleva sündmusega, näiteks CRAB-tunnused; ≥60% on juba ise müeloomi määratlev). Suitseva müeloomi korral on 10–59% ilma selliste sündmusteta. Kinnita kloonsus (kapa/lambda) voolutsütomeetria või immuunhistokeemiaga; trepanobiopsia võib näidata suuremat osakaalu.",
+  "Plasma cells increased ({pct}%)": "Plasmarakkude arv suurenenud ({pct}%)",
+  "Reactive plasmacytosis (infection, autoimmune or liver disease) or a plasma cell neoplasm: with an M-protein and under 10% clonal plasma cells this fits MGUS (IMWG). Check serum protein electrophoresis and free light chains.":
+    "Reaktiivne plasmatsütoos (infektsioon, autoimmuun- või maksahaigus) või plasmarakuline kasvaja: M-valgu ja alla 10% kloonsete plasmarakkude korral sobib MGUS (IMWG). Kontrolli seerumi valkude elektroforeesi ja vabu kergeid ahelaid.",
+  "Erythroid precursors {pct}% (≥50%)": "Erütroidseid eellasi {pct}% (≥50%)",
+  "Marked erythroid hyperplasia: megaloblastic anaemia, haemolysis, MDS. Acute erythroid leukaemia (WHO 2022) usually has ≥80% erythroid cells with ≥30% proerythroblasts. Blasts are counted as a percentage of all nucleated cells.":
+    "Väljendunud erütroidne hüperplaasia: megaloblastne aneemia, hemolüüs, MDS. Ägeda erütroidleukeemia (WHO 2022) korral on tavaliselt ≥80% erütroidseid rakke ja ≥30% proerütroblaste. Blastide osakaal arvutatakse kõigist tuumaga rakkudest.",
+  "M:E ratio high ({ratio} : 1)": "M:E suhe suur ({ratio} : 1)",
+  "The typical adult range is about 2:1 to 4:1. Granulocytic hyperplasia (infection, inflammation, G-CSF, CML) or reduced erythropoiesis (pure red cell aplasia, chronic kidney disease, after chemotherapy).":
+    "Täiskasvanu tüüpiline vahemik on umbes 2:1 kuni 4:1. Granulotsütaarne hüperplaasia (infektsioon, põletik, G-CSF, KML) või vähenenud erütropoees (puhas punaliblede aplaasia, krooniline neeruhaigus, keemiaravi järgne seisund).",
+  "M:E ratio low ({ratio} : 1)": "M:E suhe väike ({ratio} : 1)",
+  "The typical adult range is about 2:1 to 4:1. Erythroid hyperplasia (haemolysis, blood loss, megaloblastic anaemia from B12 or folate deficiency, MDS, erythropoietin) or reduced granulopoiesis (for example drug-induced agranulocytosis).":
+    "Täiskasvanu tüüpiline vahemik on umbes 2:1 kuni 4:1. Erütroidne hüperplaasia (hemolüüs, verekaotus, B12-vitamiini või folaadi puudusest tingitud megaloblastne aneemia, MDS, erütropoetiin) või vähenenud granulopoees (näiteks ravimitest tingitud agranulotsütoos).",
+  "Lymphocytes increased ({pct}%)": "Lümfotsüütide arv suurenenud ({pct}%)",
+  "Adult marrow usually has under 20%. Consider infiltration by lymphoma or CLL (flow cytometry, trephine biopsy), reactive lymphocytosis, or dilution with peripheral blood. Children normally have more.":
+    "Täiskasvanu luuüdis on neid tavaliselt alla 20%. Mõtle lümfoomi või KLL-i infiltratsioonile (voolutsütomeetria, trepanobiopsia), reaktiivsele lümfotsütoosile või lahjenemisele perifeerse verega. Lastel on neid normaalselt rohkem.",
+  "Marrow eosinophilia ({pct}%)": "Luuüdi eosinofiilia ({pct}%)",
+  "Blasts under 5%, plasma cells under 5% and an M:E ratio in the typical range. Cellularity, megakaryocytes, dysplasia and iron stores must be assessed on the slides.":
+    "Blaste alla 5%, plasmarakke alla 5% ja M:E suhe tüüpilises vahemikus. Rakulisust, megakarüotsüüte, düsplaasiat ja rauavarusid tuleb hinnata preparaatidelt.",
+  "Precision: with {n} cells counted, a cell type found at 5% has a 95% range of about {lo}–{hi}% (Rümke). Count more cells when a result is close to a decision limit.":
+    "Täpsus: {n} loendatud raku korral on 5% osakaaluga rakutüübi 95% usaldusvahemik umbes {lo}–{hi}% (Rümke). Loenda rohkem rakke, kui tulemus on otsustuspiiri lähedal.",
   // validation (core.js)
   "The profile needs a name.": "Profiil vajab nime.", "The total limit must be a whole number from 1 to {max}, or empty for no limit.": "Koguarvu piir peab olema täisarv 1 kuni {max} või tühi (piiranguta).",
   "Add at least one cell type.": "Lisa vähemalt üks rakutüüp.", "At least one cell type must count toward the total.": "Vähemalt üks rakutüüp peab arvestuma koguarvu.",
