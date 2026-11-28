@@ -164,6 +164,19 @@ function langSwitch(onchange) {
 
 // ---------------------------------------------------------------- small UI components
 
+/** ⓘ that explains a value; opens on hover, focus or tap. */
+function infoTip(text) {
+  return h("button", { type: "button", class: "infotip", "aria-label": text, "data-tip": text, onclick: (e) => { e.currentTarget.focus(); }, text: "i" });
+}
+
+function groupTip(g, total) {
+  return `${t("Sum of: {cells}", { cells: g.partNames.join(" + ") })} ${t("Percentage of all {n} counted cells.", { n: total })}`;
+}
+
+function ratioTip(r) {
+  return t("{a} divided by {b}.", { a: r.numName, b: r.denName });
+}
+
 function section(title, desc, ...children) {
   return h("section", { class: "sec" },
     title || desc ? h("header", { class: "sec-head" }, title ? h("h2", { text: title }) : null, desc ? h("p", { class: "sec-desc", text: desc }) : null) : null,
@@ -655,8 +668,8 @@ function updateCount() {
   const gl = $("groupsline");
   if (gl) {
     const res = core.results(p, s.counts);
-    gl.replaceChildren(...res.groups.map((g) => h("span", { class: "chip", title: `${g.name} = ${g.parts.join(" + ")}` }, h("span", { class: "muted", text: `${g.name} ` }), h("strong", { text: g.count }), total ? ` · ${g.pct.toFixed(1)}%` : "")),
-      ...res.ratios.filter((r) => r.value !== null).map((r) => h("span", { class: "chip" }, h("span", { class: "muted", text: `${r.name} ` }), h("strong", { text: `${r.value.toFixed(2)} : 1` }))));
+    gl.replaceChildren(...res.groups.map((g) => h("span", { class: "chip" }, infoTip(groupTip(g, total)), h("span", { class: "muted", text: `${g.name} ` }), h("strong", { text: g.count }), total ? ` · ${g.pct.toFixed(1)}%` : "")),
+      ...res.ratios.filter((r) => r.value !== null).map((r) => h("span", { class: "chip" }, infoTip(ratioTip(r)), h("span", { class: "muted", text: `${r.name} ` }), h("strong", { text: `${r.value.toFixed(2)} : 1` }))));
   }
 }
 
@@ -687,9 +700,9 @@ function renderResults(entry, live) {
           h("td", { text: r.name }), h("td", { class: "num", text: r.count }), h("td", { class: "num", text: r.pct.toFixed(1) }), h("td", { class: "num", text: fmtAbs(r.absolute) }))),
         h("tr", { class: "sum" }, h("td", { text: t("Total") }), h("td", { class: "num", text: res.total }), h("td", { class: "num", text: res.total ? "100.0" : "" }), h("td", { class: "num", text: res.wbc === null ? "" : res.wbc })),
         res.groups.map((g, i) => h("tr", { class: `grouprow ${i === 0 ? "first" : ""}` },
-          h("td", {}, h("div", { text: g.name }), g.parts.length ? h("div", { class: "parts", text: g.parts.join(" + ") }) : null), h("td", { class: "num", text: g.count }), h("td", { class: "num", text: g.pct.toFixed(1) }), h("td", { class: "num", text: fmtAbs(g.absolute) }))),
+          h("td", {}, h("div", { class: "gname-cell" }, h("span", { text: g.name }), infoTip(groupTip(g, res.total))), g.parts.length ? h("div", { class: "parts", text: g.parts.join(" + ") }) : null), h("td", { class: "num", text: g.count }), h("td", { class: "num", text: g.pct.toFixed(1) }), h("td", { class: "num", text: fmtAbs(g.absolute) }))),
         res.ratios.map((r) => h("tr", { class: "grouprow" },
-          h("td", { text: r.name }), h("td", { class: "num", colspan: "2", text: r.value === null ? "—" : `${r.value.toFixed(2)} : 1` }), h("td", {}))),
+          h("td", {}, h("div", { class: "gname-cell" }, h("span", { text: r.name }), infoTip(ratioTip(r)))), h("td", { class: "num", colspan: "2", text: r.value === null ? "—" : `${r.value.toFixed(2)} : 1` }), h("td", {}))),
         rows.filter((r) => !r.inTotal).map((r) => h("tr", { class: "extra" },
           h("td", { text: r.name }), h("td", { class: "num", text: r.count }), h("td", { class: "num", text: `${r.per100.toFixed(1)}/100` }), h("td", {})))));
     const meta = h("p", { class: "muted" },

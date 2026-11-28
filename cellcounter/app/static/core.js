@@ -575,13 +575,15 @@ export function results(profile, counts, wbc = null, decimals = 2) {
   const groups = (profile.groups || []).filter((g) => g.cells.length).map((g) => {
     const count = g.cells.reduce((n, id) => n + (profile.cells.some((c) => c.id === id && c.inTotal) ? counts[id] || 0 : 0), 0);
     const pct = total ? (count / total) * 100 : 0;
-    const parts = g.cells.map((id) => profile.cells.find((c) => c.id === id)).filter(Boolean).map((c) => c.abbr || c.name);
-    return { id: g.id, name: g.name, parts, count, pct: round(pct), absolute: w === null ? null : round((w * pct) / 100, decimals) };
+    const members = g.cells.map((id) => profile.cells.find((c) => c.id === id)).filter(Boolean);
+    const parts = members.map((c) => c.abbr || c.name);
+    const partNames = members.map((c) => c.name);
+    return { id: g.id, name: g.name, parts, partNames, count, pct: round(pct), absolute: w === null ? null : round((w * pct) / 100, decimals) };
   });
   const ratios = (profile.ratios || []).map((r) => {
     const a = groups.find((g) => g.id === r.num);
     const b = groups.find((g) => g.id === r.den);
-    return { id: r.id, name: r.name, value: a && b && b.count > 0 ? round(a.count / b.count, 2) : null };
+    return { id: r.id, name: r.name, numName: a ? a.name : "", denName: b ? b.name : "", value: a && b && b.count > 0 ? round(a.count / b.count, 2) : null };
   }).filter((r) => r.name);
   return { total, rows, groups, ratios, wbc: w, nrbcPer100: round(nrbcPer100), correctedWbc };
 }

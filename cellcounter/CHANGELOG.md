@@ -2,8 +2,9 @@
 
 ## 0.5.1
 
-- Results show what each sum row adds up (e.g. "Pro + Müelo + Meta" under IG); the live totals
-  show it on hover.
+- Results show what each sum row adds up (e.g. "Pro + Müelo + Meta" under IG), and an ⓘ next to
+  each sum row, ratio and live total explains it in full ("Sum of: Promyelocyte + Myelocyte +
+  Metamyelocyte. Percentage of all 200 counted cells."); opens on hover, focus or tap.
 - Profiles with the same name are numbered in the profile pickers ("… (2)"); adding a preset,
   importing or duplicating gives a new, unused name.
 
