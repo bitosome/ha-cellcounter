@@ -785,8 +785,7 @@ function renderCellsTab() {
       fileInput),
     h("div", { class: "fields" },
       field("Profile name", h("input", { type: "text", value: d.name, maxlength: "80", oninput: change((e) => { d.name = e.target.value; }, { names: true }) })),
-      field("Total limit", num(d.limit, (v) => { d.limit = v; }, { min: "1", max: String(core.MAX_LIMIT), placeholder: "no limit" }), "Counting stops here; only cells \"in total\" count."),
-      field("Warn when this many are left", num(d.warnBefore, (v) => { d.warnBefore = v || 0; }, { min: "0", placeholder: "0 = off" }), "Plays the warning sound once.")));
+      field("Total limit", num(d.limit, (v) => { d.limit = v; }, { min: "1", max: String(core.MAX_LIMIT), placeholder: "no limit" }), "Counting stops here; only cells \"in total\" count. Count sounds (every 10, 50…) are set in Sound.")));
 
   const toneSelect = (c, i) => {
     const sel = h("select", {
@@ -805,13 +804,13 @@ function renderCellsTab() {
 
   const cellsTable = h("table", { class: "celltable" },
     h("thead", {}, h("tr", {},
-      ["", "Cell type", "Short", "Key", tones ? "Click tone" : "Click tone (off)", "In total", "NRBC", "Own limit", ""].map((t) => h("th", { text: t })))),
+      ["", "Cell type", "Short", "Key", tones ? "Click tone" : null, "In total", "NRBC", "Own limit", ""].filter((t) => t !== null).map((t) => h("th", { text: t })))),
     h("tbody", {}, d.cells.map((c, i) => h("tr", { "data-cellrow": c.id, class: !c.key ? "nokey" : "" },
       h("td", {}, h("input", { type: "color", value: c.color || core.defaultColor(i), "aria-label": "Colour", oninput: change((e) => { c.color = e.target.value; }) })),
       h("td", {}, h("input", { type: "text", value: c.name, maxlength: "60", placeholder: "e.g. Neutrophil", "aria-label": "Cell type name", oninput: change((e) => { c.name = e.target.value; }) })),
       h("td", {}, h("input", { type: "text", class: "short", value: c.abbr, maxlength: "10", "aria-label": "Short name", oninput: change((e) => { c.abbr = e.target.value; }) })),
       h("td", {}, recordButton(c.key, { cell: c.id })),
-      h("td", {}, toneSelect(c, i), tones && toneUse.get(core.toneOf(d, c.id)) > 1 ? h("span", { class: "warn-dot", title: "Another cell uses the same tone", text: "same tone" }) : null),
+      tones ? h("td", {}, toneSelect(c, i), toneUse.get(core.toneOf(d, c.id)) > 1 ? h("span", { class: "warn-dot", title: "Another cell uses the same tone", text: "same tone" }) : null) : null,
       h("td", { class: "center" }, h("input", { type: "checkbox", checked: c.inTotal, "aria-label": "Counts toward total", onchange: structural(() => { c.inTotal = !c.inTotal; if (c.inTotal) c.nrbc = false; }) })),
       h("td", { class: "center" }, h("input", { type: "checkbox", checked: c.nrbc, "aria-label": "Nucleated RBC", onchange: structural(() => { c.nrbc = !c.nrbc; if (c.nrbc) c.inTotal = false; }) })),
       h("td", {}, num(c.limit, (v) => { c.limit = v; }, { min: "1", class: "short", placeholder: "none", "aria-label": "Own limit" })),
@@ -852,7 +851,7 @@ function renderCellsTab() {
     test,
     h("section", { class: "card" },
       h("h3", { text: "Cell types and keys" }),
-      h("p", { class: "hint", text: "To map a key: click Record in the cell's row, then press the key. If another cell had that key, the two swap. Keys are physical positions, so they work the same with Num Lock on or off. Each cell's click tone lets you hear which key you pressed." }),
+      h("p", { class: "hint", text: "To map a key: click Record in the cell's row, then press the key. If another cell had that key, the two swap. Keys are physical positions, so they work the same with Num Lock on or off. Use Start key test to check them." }),
       h("div", { class: "scrollx" }, cellsTable),
       h("div", { class: "row" }, h("button", { onclick: addCell, text: "+ Add cell type" }))),
     h("section", { class: "card" },
@@ -877,8 +876,10 @@ async function soundTour() {
   const p = state.draft || activeProfile();
   const steps = [];
   const cells = p.cells.slice(0, 4);
-  steps.push([`Key clicks: ${cells.map((c) => c.abbr).join(", ")}`, () => cells.forEach((c, i) => state.tourTimers.push(setTimeout(() => cellClick(p, c.id), i * 280)))]);
-  [...p.milestones].sort((a, b) => a.every - b.every).forEach((m) => steps.push([`Every ${m.every} cells`, () => feedback.play(m.sound)]));
+  if (state.settings.keyTick !== "off") {
+    steps.push([`Key clicks: ${cells.map((c) => c.abbr).join(", ")}`, () => cells.forEach((c, i) => state.tourTimers.push(setTimeout(() => cellClick(p, c.id), i * 280)))]);
+  }
+  [...p.milestones].sort((a, b) => a.every - b.every).forEach((m) => steps.push([ruleLabel(m), () => feedback.play(m.sound)]));
   if (p.warnBefore) steps.push([`${p.warnBefore} cells left`, () => feedback.play(p.sounds.warning)]);
   steps.push([`Count complete${p.limit ? ` (${p.limit})` : ""}`, () => feedback.play(p.sounds.complete)]);
   steps.push(["Undo", () => feedback.play(p.sounds.undo)]);
@@ -899,6 +900,24 @@ async function soundTour() {
   state.tourTimers.push(setTimeout(() => { const box = $("tour"); if (box) box.textContent = "Tour finished."; }, at));
 }
 
+const ruleLabel = (m) => (m.once ? `At ${m.every} cells` : `Every ${m.every} cells`);
+
+/** "Sounds while counting to 100: 10 · 20 · …" preview of the current count sounds. */
+function drawSchedule() {
+  const box = $("schedule");
+  if (!box || !state.draft) return;
+  const p = core.normalizeProfile(state.draft);
+  const list = core.soundSchedule(p, 1000);
+  const label = { milestone: "", warning: " (warning)", complete: " (end)" };
+  const shown = list.length > 16 ? [...list.slice(0, 13), null, ...list.slice(-2)] : list;
+  box.replaceChildren(
+    h("span", { class: "lbl", text: p.limit ? `While counting to ${p.limit}, sounds play at: ` : "Sounds play at: " }),
+    ...(list.length
+      ? shown.map((x) => (x ? h("span", { class: `chip ${x.kind}`, title: SOUND_LABELS[x.sound] || x.sound, text: `${x.total}${label[x.kind]}` }) : h("span", { class: "hint", text: ` … ${list.length - 15} more … ` })))
+      : [h("span", { class: "hint", text: "no counts (add a rule)." })]),
+    ...(p.limit ? [] : [h("span", { class: "hint", text: " (no total limit, so this goes on)" })]));
+}
+
 function renderSoundTab() {
   ensureDraft();
   const s = state.settings;
@@ -915,13 +934,66 @@ function renderSoundTab() {
     return h("label", { class: "field" }, lbl,
       h("input", { type: "range", min: "0", max: "1", step: "0.05", value: s[k], oninput: (e) => { set(k, Number(e.target.value)); lbl.textContent = `${label} ${Math.round(s[k] * 100)} %`; }, onchange: () => preview(onTest) }));
   };
+  const changed = () => { commitDraft(); drawSchedule(); };
+  const structural = () => { commitDraft(); renderSettings(); };
+  const addRule = (every, once = false) => {
+    if (d.milestones.some((m) => m.every === every && !!m.once === once)) { toast(`${ruleLabel({ every, once })} is already there`); return; }
+    d.milestones.push({ every, sound: once ? "long" : every <= 10 ? "blip" : every < 100 ? "double" : "triple", once });
+    structural();
+  };
   const eventSounds = [
     ["complete", "Count complete"], ["warning", "Warning before the end"], ["undo", "Undo"],
     ["rejected", "Key refused (count finished or cell at its limit)"], ["cellLimit", "A cell reaches its own limit"],
     ["unmapped", "Key with no cell pressed"],
   ];
+  const clicksOn = s.keyTick !== "off";
 
   return h("div", { class: "settings" },
+    h("section", { class: "card wide" },
+      h("h2", { text: `Count sounds — ${d.name}` }),
+      h("p", { class: "hint", text: "Choose at which counts a sound plays: every N cells (for example every 10 or every 50), or only once at an exact count. When an \"only at\" rule and an \"every\" rule meet, the \"only at\" sound plays; when two \"every\" rules meet (50 and 100 at 100) the larger one plays. The last cell always plays the completion sound." }),
+      h("div", { class: "stack" },
+        d.milestones.map((m, i) => h("div", { class: "row rule" },
+          h("select", { "aria-label": "When", onchange: (e) => { m.once = e.target.value === "at"; changed(); } },
+            h("option", { value: "every", selected: !m.once, text: "Every" }),
+            h("option", { value: "at", selected: !!m.once, text: "Only at" })),
+          h("input", { type: "number", min: "1", class: "short", value: m.every || "", "aria-label": "Count", oninput: (e) => { m.every = e.target.value === "" ? 0 : Number(e.target.value); changed(); } }),
+          h("span", { text: "cells →" }),
+          soundSelect(m.sound, (v) => { m.sound = v; changed(); }),
+          h("button", { class: "icon danger", title: "Remove", "aria-label": "Remove this count sound", onclick: () => { d.milestones.splice(i, 1); structural(); }, text: "✕" }))),
+        d.milestones.length ? null : h("p", { class: "hint", text: "No count sounds: only the end of the count makes a sound." })),
+      h("div", { class: "row wrap quickadd" },
+        h("span", { class: "lbl", text: "Add:" }),
+        [10, 25, 50, 100].map((n) => h("button", { onclick: () => addRule(n), text: `Every ${n}` })),
+        h("button", { onclick: () => addRule(d.limit ? Math.max(1, Math.round(d.limit / 2)) : 50, true), text: "Only at a count…" })),
+      h("label", { class: "field narrow" }, h("span", { class: "lbl", text: "Warning when this many cells are left" }),
+        h("input", { type: "number", min: "0", class: "short", value: d.warnBefore || "", placeholder: "off", oninput: (e) => { d.warnBefore = Number(e.target.value) || 0; changed(); } }),
+        h("span", { class: "hint", text: `Plays "${SOUND_LABELS[d.sounds.warning]}" once (set it under Event sounds). Empty = off.` })),
+      h("p", { id: "schedule", class: "schedule" }),
+      h("div", { id: "editstatus" })),
+    h("section", { class: "card" },
+      h("h2", { text: "Sound on every key press" }),
+      h("label", { class: "check big" },
+        h("input", { type: "checkbox", checked: clicksOn, onchange: (e) => { set("keyTick", e.target.checked ? "same" : "off"); if (e.target.checked) preview(() => cellClick(d, d.cells[0].id)); renderSettings(); } }),
+        h("span", {}, "Play a short click for every key press", h("span", { class: "hint block", text: "Off: you hear only the count sounds, the end and errors. On: each press also clicks." }))),
+      clicksOn ? h("fieldset", {}, h("legend", { text: "Click" }),
+        radio("keyTick", "same", "Same click for every key"),
+        radio("keyTick", "pitch", "Different tone per cell type", "You hear which key you pressed. Choose the tones in Cells & keys.")) : null,
+      clicksOn ? slider("clickVolume", "Click volume", () => cellClick(d, d.cells[0].id)) : null),
+    h("section", { class: "card" },
+      h("h2", { text: "Volume" }),
+      slider("volume", "Master", () => feedback.play("double")),
+      slider("alertVolume", "Count sounds, end and alarms", () => feedback.play("triple")),
+      check("keepAwake", "Keep headphones awake", "Wireless and USB headsets switch off after a few seconds of silence and then cut off or delay the next sound. This plays an inaudible signal to keep them on. Leave on unless you hear a faint hum.")),
+    h("section", { class: "card" },
+      h("h2", { text: "Tone and voice" }),
+      h("fieldset", {}, h("legend", { text: "Sound character" }),
+        radio("timbre", "soft", "Soft tones (sine)", "Pleasant through headphones."),
+        radio("timbre", "buzzer", "Buzzer style (square wave)", "Sounds like a motherboard beeper. A web page cannot drive the PC's internal buzzer itself (browsers give no access to it, and most PCs today have none fitted), so this plays the buzzer sound through your speakers or headphones.")),
+      h("fieldset", {}, h("legend", { text: "Spoken announcements" }),
+        check("voiceUndo", "Say which cell an undo removed"),
+        check("voiceMilestones", "Say the total at each count sound"),
+        check("voiceComplete", "Say \"Count complete\" at the end"))),
     h("section", { class: "card" },
       h("h2", { text: "Learn and check the sounds" }),
       h("p", { class: "hint", text: "Plays every sound of this profile in order, with its name on screen. Do this with the headphones you count with." }),
@@ -931,40 +1003,10 @@ function renderSoundTab() {
       h("p", { id: "tour", class: "tour", "aria-live": "polite" }),
       h("div", { class: "row wrap" }, h("span", { class: "lbl", text: "Single sounds:" }),
         core.SOUND_IDS.filter((id) => id !== "none").concat("ready").map((id) => h("button", { class: "small", onclick: () => preview(() => feedback.play(id)), text: SOUND_LABELS[id] })))),
-    h("section", { class: "card" },
-      h("h2", { text: "Volume" }),
-      slider("volume", "Master", () => feedback.play("double")),
-      slider("clickVolume", "Key clicks", () => cellClick(d, d.cells[0].id)),
-      slider("alertVolume", "Milestones, end and alarms", () => feedback.play("triple")),
-      check("keepAwake", "Keep headphones awake", "Wireless and USB headsets switch off after a few seconds of silence and then cut off or delay the next clicks. This plays an inaudible signal to keep them on. Leave on unless you hear a faint hum.")),
-    h("section", { class: "card" },
-      h("h2", { text: "Tone" }),
-      h("fieldset", {}, h("legend", { text: "Sound character" }),
-        radio("timbre", "soft", "Soft tones (sine)", "Pleasant through headphones."),
-        radio("timbre", "buzzer", "Buzzer style (square wave)", "Sounds like a motherboard beeper. A web page cannot drive the PC's internal buzzer itself (browsers give no access to it, and most PCs today have none fitted), so this plays the buzzer sound through your speakers or headphones.")),
-      h("fieldset", {}, h("legend", { text: "Click on every key press" }),
-        radio("keyTick", "pitch", "Own tone per cell type (recommended)", "You hear which key you pressed. Choose tones in Cells & keys."),
-        radio("keyTick", "same", "Same click for every cell"),
-        radio("keyTick", "off", "No click (milestones only)")),
-      h("fieldset", {}, h("legend", { text: "Spoken announcements" }),
-        check("voiceUndo", "Say which cell an undo removed"),
-        check("voiceMilestones", "Say the total at each milestone"),
-        check("voiceComplete", "Say \"Count complete\" at the end"))),
     h("section", { class: "card wide" },
-      h("h2", { text: `Milestones and event sounds — ${d.name}` }),
-      h("p", { class: "hint", text: "When several match (50 and 100 at 100) the larger interval's sound plays. The last cell plays the completion sound instead." }),
-      h("div", { class: "stack" },
-        d.milestones.map((m, i) => h("div", { class: "row" },
-          h("span", { text: "Every" }),
-          h("input", { type: "number", min: "2", class: "short", value: m.every ?? "", "aria-label": "Interval", oninput: (e) => { m.every = e.target.value === "" ? 0 : Number(e.target.value); commitDraft(); } }),
-          h("span", { text: "cells:" }),
-          soundSelect(m.sound, (v) => { m.sound = v; commitDraft(); }),
-          h("button", { class: "icon danger", "aria-label": "Remove milestone", onclick: () => { d.milestones.splice(i, 1); commitDraft(); renderSettings(); }, text: "✕" }))),
-        h("div", {}, h("button", { onclick: () => { d.milestones.push({ every: 10, sound: "blip" }); commitDraft(); renderSettings(); }, text: "Add milestone" }))),
-      h("h3", { text: "Event sounds" }),
+      h("h2", { text: "Event sounds" }),
       h("div", { class: "evgrid" }, eventSounds.map(([k, label]) => h("div", { class: "row" },
-        h("span", { class: "evlabel", text: label }), soundSelect(d.sounds[k], (v) => { d.sounds[k] = v; commitDraft(); })))),
-      h("div", { id: "editstatus" })));
+        h("span", { class: "evlabel", text: label }), soundSelect(d.sounds[k], (v) => { d.sounds[k] = v; commitDraft(); }))))));
 }
 
 // ---------------------------------------------------------------- settings: general
@@ -1027,6 +1069,7 @@ function renderSettings() {
   $("view-settings").replaceChildren(bar, body);
   drawEditStatus();
   drawTestLog();
+  drawSchedule();
   const cap = document.querySelector(".record.capturing");
   if (cap) cap.focus();
 }
@@ -1078,17 +1121,17 @@ function renderHelp() {
       h("li", { text: "Set up once in Settings → Cells & keys: for each cell type click Record and press its key. Use Start key test to check every key by ear." }),
       h("li", { text: "In Settings → Sound, play the sound tour with your headphones so you know every sound." }),
       h("li", { text: "On the Count page click Start; a short chime confirms sound is on (the header shows \"Sound on\"). Keep the window in front." }),
-      h("li", { text: "Press the key for each cell. Each cell type has its own click tone. Milestones, the warning and the end of the count have their own sounds; keys after the end are refused with a buzz, so you cannot over-count." }),
+      h("li", { text: "Press the key for each cell. Count sounds (for example every 10 or every 50 cells, set in Settings → Sound), the warning and the end of the count have their own sounds; keys after the end are refused with a buzz, so you cannot over-count. A click on every key press can be turned on in Settings → Sound." }),
       h("li", { text: "Undo removes the last cell (and reopens a finished count). Unassigned keys give a low blip. If the window loses focus, an alarm sounds and counting pauses." }),
       h("li", { text: "At the end, enter the WBC for absolute counts and the NRBC-corrected WBC, then copy, export or print the result." })),
     h("h3", { text: `Keys and sounds — ${p.name}` }),
     h("div", { class: "scrollx" }, h("table", { class: "restable" },
       h("tbody", {},
         p.cells.map((c) => h("tr", {}, h("td", {}, h("kbd", { text: core.keyLabel(c.key) })), h("td", { text: c.name }),
-          h("td", {}, h("button", { class: "linkish", onclick: () => preview(() => cellClick(p, c.id)), text: "▶ click" })), h("td", { text: c.inTotal ? "" : "not in total" }))),
+          h("td", {}, state.settings.keyTick !== "off" ? h("button", { class: "linkish", onclick: () => preview(() => cellClick(p, c.id)), text: "▶ click" }) : null), h("td", { text: c.inTotal ? "" : "not in total" }))),
         h("tr", {}, h("td", {}, p.undoKeys.map((k) => h("kbd", { text: core.keyLabel(k) }))), h("td", { text: "Undo last" }), h("td", {}, sound(p.sounds.undo)), h("td", {}))))),
     h("ul", { class: "legend" },
-      [...p.milestones].sort((a, b) => a.every - b.every).map((m) => h("li", {}, `Every ${m.every}: `, sound(m.sound))),
+      [...p.milestones].sort((a, b) => a.every - b.every).map((m) => h("li", {}, `${ruleLabel(m)}: `, sound(m.sound))),
       p.warnBefore ? h("li", {}, `${p.warnBefore} left: `, sound(p.sounds.warning)) : null,
       h("li", {}, `Count complete${p.limit ? ` (${p.limit})` : ""}: `, sound(p.sounds.complete)),
       h("li", {}, "Key refused: ", sound(p.sounds.rejected)),

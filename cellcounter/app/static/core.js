@@ -159,7 +159,11 @@ export function normalizeProfile(raw, index = 0) {
   }
   const milestones = (Array.isArray(p.milestones) ? p.milestones : [])
     .slice(0, 12)
-    .map((m) => ({ every: intOrNull(m && m.every, 1, MAX_LIMIT) || 0, sound: SOUND_IDS.includes(m && m.sound) ? m.sound : "double" }));
+    .map((m) => ({
+      every: intOrNull(m && m.every, 1, MAX_LIMIT) || 0,
+      sound: SOUND_IDS.includes(m && m.sound) ? m.sound : "double",
+      once: !!(m && m.once === true), // true: only at exactly this count; false: at every multiple
+    }));
   return {
     id: slug(p.id) || `profile${index + 1}`,
     name: str(p.name, 80) || `Profile ${index + 1}`,
@@ -200,9 +204,14 @@ export function validateProfile(p) {
   if (!p.undoKeys.length) errors.push("Assign at least one undo key.");
   const everies = new Set();
   p.milestones.forEach((m) => {
-    if (!(Number.isInteger(m.every) && m.every >= 2)) errors.push("Milestone intervals must be whole numbers of 2 or more.");
-    if (everies.has(m.every)) errors.push(`There are two milestones every ${m.every}.`);
-    everies.add(m.every);
+    if (m.once) {
+      if (!(Number.isInteger(m.every) && m.every >= 1)) errors.push("\"Only at\" counts must be whole numbers of 1 or more.");
+    } else if (!(Number.isInteger(m.every) && m.every >= 2)) {
+      errors.push("\"Every\" intervals must be whole numbers of 2 or more.");
+    }
+    const k = `${m.once ? "at" : "every"} ${m.every}`;
+    if (everies.has(k)) errors.push(`There are two count sounds for "${k}".`);
+    everies.add(k);
   });
   if (p.limit !== null && p.warnBefore >= p.limit) errors.push("The warning must come before the end of the count.");
   return [...new Set(errors)];
@@ -271,11 +280,33 @@ export function cellForKey(profile, code) {
   return profile.cells.find((c) => c.key === code) || null;
 }
 
-/** The milestone for this total. When several match (50 and 100 at 100) the largest interval wins. */
+/**
+ * The count sound for this total. An "only at" rule for exactly this count wins;
+ * otherwise, when several "every" rules match (50 and 100 at 100), the largest interval wins.
+ */
 export function milestoneFor(milestones, total) {
   if (total <= 0) return null;
-  const sorted = [...milestones].filter((m) => m.every >= 2).sort((a, b) => b.every - a.every);
-  return sorted.find((m) => total % m.every === 0) || null;
+  const hits = milestones.filter((m) => (m.once ? total === m.every : m.every >= 2 && total % m.every === 0));
+  hits.sort((a, b) => (b.once ? 1 : 0) - (a.once ? 1 : 0) || b.every - a.every);
+  return hits[0] || null;
+}
+
+/**
+ * Which totals make a sound while counting, for the settings preview:
+ * [{ total, sound, kind: "milestone" | "warning" | "complete" }], up to `upTo`.
+ */
+export function soundSchedule(profile, upTo = 200) {
+  const end = profile.limit !== null ? Math.min(profile.limit, upTo) : upTo;
+  const out = [];
+  for (let t = 1; t <= end; t++) {
+    if (profile.limit !== null && t === profile.limit) { out.push({ total: t, sound: profile.sounds.complete, kind: "complete" }); break; }
+    const m = milestoneFor(profile.milestones, t);
+    if (m) out.push({ total: t, sound: m.sound, kind: "milestone" });
+    else if (profile.limit !== null && profile.warnBefore > 0 && t === profile.limit - profile.warnBefore) {
+      out.push({ total: t, sound: profile.sounds.warning, kind: "warning" });
+    }
+  }
+  return out;
 }
 
 /**

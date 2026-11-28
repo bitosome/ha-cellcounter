@@ -11,7 +11,8 @@ refused, so you cannot over-count.
 2. For each cell type click **Record** in its row, then press the key you want. If another cell
    already had that key, the two swap, so one key never counts two cells. Keys are physical
    positions: they work the same with Num Lock on or off.
-3. Choose each cell's **click tone** (▶ plays it) so you can tell keys apart by ear.
+3. If key clicks are on with a different tone per cell (Settings → Sound), choose each cell's
+   **click tone** (▶ plays it).
 4. Click **Start key test** and press every key: the screen shows and the speakers play what each
    key does, and nothing is counted. Esc stops the test.
 
@@ -22,18 +23,23 @@ listed in red and that change is not saved until they are fixed.
 
 Sound is the main feedback channel, because you count with your eyes on the microscope.
 
-- **Play sound tour** plays every sound of the profile in order with its name; do it once with the
-  headphones you count with.
-- Separate volumes for key clicks and for milestones, the end of the count and alarms.
-- **Keep headphones awake** (on by default): wireless and USB headsets switch off during silence
-  and cut off the next clicks; an inaudible signal keeps them on.
+- **Count sounds**: rules for when a sound plays, per profile. "Every 10 cells", "Every 50 cells"
+  or "Only at 75", each with its own sound (▶ plays it). Quick buttons add every 10/25/50/100.
+  A preview shows the counts that will sound, e.g. 10 · 20 · … · 100 (end). An "only at" rule
+  wins over an "every" rule at the same count; of two "every" rules the larger interval wins.
+  The last cell always plays the completion sound. Optional warning N cells before the end.
+- **Sound on every key press**: off by default. Switch it on for a click on every press, either
+  the same click for all keys or a different tone per cell type (tones are chosen in Cells & keys).
+- **Play sound tour** plays every sound of the profile in order with its name.
+- Volumes for clicks and for count sounds/alarms; **Keep headphones awake** (on by default) stops
+  wireless and USB headsets from switching off between sounds.
 - The header shows **Sound on** (green) or **Sound off** (red). Start plays a short chime to prove
   sound works. If the audio output stops during a count, counting is interrupted with a notice.
 
 | Event | Default sound |
 | --- | --- |
-| Each key | Short click in the cell's own tone |
-| Every 50 | Two beeps (replaces the click) |
+| Each key | Nothing (optional click) |
+| Every 50 | Two beeps |
 | Every 100 | Three rising beeps (wins over 50) |
 | Count complete | Fanfare |
 | Key after completion / cell at its own limit | Error buzz |

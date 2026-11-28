@@ -276,3 +276,14 @@ body[data-auth="out"] .appctl, body[data-auth="out"] main { display: none !impor
 .syncstate.busy { color: var(--muted); }
 .syncstate.warn { color: #f5b700; }
 .syncstate.bad { color: var(--danger); font-weight: 600; }
+
+/* count sounds */
+.rule select:first-child { min-width: 7rem; }
+.quickadd { margin-top: .8rem; }
+.field.narrow { max-width: 360px; margin-top: 1rem; }
+.schedule { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin: 1rem 0 .6rem; }
+.chip { font-variant-numeric: tabular-nums; font-size: .82rem; border: 1px solid var(--line); background: var(--surface-2); border-radius: 99px; padding: .1rem .55rem; }
+.chip.warning { border-color: #f5b700; color: #f5b700; }
+.chip.complete { border-color: var(--ok); color: var(--ok); font-weight: 700; }
+.check.big { font-size: 1.05rem; font-weight: 600; }
+.check.big input { width: 1.2rem; height: 1.2rem; }

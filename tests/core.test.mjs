@@ -166,3 +166,36 @@ test("tones: chosen or by position, all distinct and named", async () => {
   assert.equal(new Set(Array.from({ length: TONE_COUNT }, (_, i) => toneName(i))).size, TONE_COUNT);
   assert.equal(toneName(0), "G4");
 });
+
+test("count sounds: every N, only at N, and priorities", () => {
+  const ms = core.normalizeProfile({ ...wbc(), milestones: [{ every: 10, sound: "blip" }, { every: 50, sound: "double" }, { every: 30, sound: "long", once: true }] }).milestones;
+  assert.equal(core.milestoneFor(ms, 10).sound, "blip");
+  assert.equal(core.milestoneFor(ms, 50).sound, "double");
+  assert.equal(core.milestoneFor(ms, 30).sound, "long", "only-at beats every 10");
+  assert.equal(core.milestoneFor(ms, 60).sound, "blip", "only-at 30 does not repeat");
+  assert.equal(core.milestoneFor(ms, 7), null);
+});
+
+test("every-10 profile beeps at each ten while counting, completion at the limit", () => {
+  const p = core.normalizeProfile({ ...wbc(), milestones: [{ every: 10, sound: "blip" }] });
+  assert.deepEqual(core.validateProfile(p), []);
+  let s = core.newSession(p);
+  const beeps = [];
+  for (let i = 1; i <= 100; i++) {
+    const r = core.handleKey(p, s, "Numpad7", i);
+    s = r.session;
+    if (r.events.some((e) => e.type === "milestone")) beeps.push(i);
+    if (i === 100) assert.equal(r.events.at(-1).type, "complete");
+  }
+  assert.deepEqual(beeps, [10, 20, 30, 40, 50, 60, 70, 80, 90]);
+});
+
+test("soundSchedule lists what will sound, and validation of rules", () => {
+  const p = core.normalizeProfile({ ...wbc(), warnBefore: 5, milestones: [{ every: 25, sound: "blip" }, { every: 3, sound: "long", once: true }] });
+  assert.deepEqual(core.soundSchedule(p).map((x) => `${x.total}:${x.kind}`), ["3:milestone", "25:milestone", "50:milestone", "75:milestone", "95:warning", "100:complete"]);
+  const bad = core.normalizeProfile({ ...wbc(), milestones: [{ every: 1, sound: "blip" }, { every: 20, sound: "blip" }, { every: 20, sound: "long" }, { every: 1, sound: "low", once: true }] });
+  const errs = core.validateProfile(bad).join("\n");
+  assert.match(errs, /"Every" intervals/);
+  assert.match(errs, /two count sounds for "every 20"/);
+  assert.doesNotMatch(errs, /"Only at"/);
+});

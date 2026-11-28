@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Click on every key press is now off by default, with an on/off switch in Settings → Sound
+  (when on: same click for all keys, or a different tone per cell type).
+- Count sounds as rules in Settings → Sound: "Every N cells" (e.g. every 10 or every 50) or
+  "Only at N", each with its own sound; quick-add buttons and a preview of the counts that will
+  sound. The warning before the end moved there too.
+
 ## 0.1.0
 
 - First release: keyboard cell counting with per-cell keys, total and per-cell limits,
