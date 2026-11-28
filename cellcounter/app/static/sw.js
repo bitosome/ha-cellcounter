@@ -1,6 +1,6 @@
 // Network first, cache as fallback: updates arrive at once, and an open lab PC
 // keeps working if the internet or Home Assistant drops during a count.
-const CACHE = "cellcounter-v4";
+const CACHE = "cellcounter-v5";
 const FILES = ["./", "index.html", "styles.css", "app.js", "core.js", "audio.js", "storage.js", "i18n.js", "icon.svg", "manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {

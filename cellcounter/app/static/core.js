@@ -428,7 +428,27 @@ const round = (v, d = 1) => (v === null ? null : Math.round(v * 10 ** d) / 10 **
 export const DEFAULT_UNIT = "×10⁹/L";
 
 /** Common units for the WBC; the counts are unit-free, so any unit works (absolute = WBC × % / 100). */
-export const WBC_UNITS = ["×10⁹/L", "×10³/µL", "×10⁶/L", "×10⁶/mL", "/µL", "/mm³"];
+export const WBC_UNITS = ["×10⁹/L", "×10⁶/L", "×10³/µL", "×10⁶/mL", "/µL", "/mm³"];
+
+export const UNIT_VOLUMES = ["L", "mL", "µL", "mm³"];
+const SUP = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻" };
+const UNSUP = Object.fromEntries(Object.entries(SUP).map(([k, v]) => [v, k]));
+
+/** Unit text from a power of ten and a volume: (6, "L") → "×10⁶/L"; (0, "µL") → "/µL". */
+export function formatUnit(exp, per) {
+  const n = Number.isInteger(exp) ? exp : 0;
+  const vol = UNIT_VOLUMES.includes(per) ? per : "L";
+  return n ? `×10${String(n).split("").map((c) => SUP[c] || c).join("")}/${vol}` : `/${vol}`;
+}
+
+/** The reverse of formatUnit, or null for a custom unit. Accepts ×10^6/L and x10^6/L too. */
+export function parseUnit(unit) {
+  const m = /^\s*(?:[×x]\s*10(?:\^?(-?\d+)|([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)))?\s*\/\s*(L|mL|µL|uL|mm³|mm3)\s*$/.exec(String(unit || ""));
+  if (!m) return null;
+  const exp = m[1] !== undefined ? Number(m[1]) : m[2] ? Number(m[2].split("").map((c) => UNSUP[c]).join("")) : 0;
+  const per = { uL: "µL", mm3: "mm³" }[m[3]] || m[3];
+  return { exp, per };
+}
 
 export function results(profile, counts, wbc = null, decimals = 2) {
   const total = totalOf(profile, counts);

@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   clickVolume: 0.6,        // key clicks
   alertVolume: 1,          // milestones, completion, errors, alarm
   keepAwake: true,         // keep Bluetooth/USB headsets from sleeping between sounds
+  muted: false,            // header Sound button
   timbre: "soft",          // soft | buzzer
   keyTick: "off",          // off | same | pitch: click on every key press (off by default)
   voiceMilestones: false,  // speak the total at each milestone

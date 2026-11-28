@@ -17,13 +17,13 @@
     <nav class="mainnav appctl" aria-label="Pages">
       <button data-view="count" data-i18n="Count">Count</button>
       <button data-view="history" data-i18n="Results">Results</button>
-      <button data-view="settings" data-i18n="Settings">Settings</button>
     </nav>
     <div class="hdr-right appctl">
-      <button id="syncstate" class="syncstate" type="button"></button>
-      <button id="sound" class="soundpill off" type="button">Sound off</button>
+      <button id="syncstate" class="syncstate" type="button" hidden></button>
+      <button id="sound" class="soundpill off" type="button" aria-pressed="false">Sound off</button>
       <button id="feedbackbtn" class="hdrbtn" type="button" data-i18n="Feedback" data-i18n-title="Send feedback">Feedback</button>
-      <button id="helpbtn" class="hdrbtn" type="button" data-i18n="Help" data-i18n-title="Help">Help</button>
+      <button id="helpbtn" class="hdrbtn" type="button" data-view="help" data-i18n="Help" data-i18n-title="Help">Help</button>
+      <button id="settingsbtn" class="hdrbtn" type="button" data-view="settings" data-i18n="Settings" data-i18n-title="Settings">Settings</button>
       <button id="userbtn" class="avatar" type="button" aria-label="Account" data-i18n-title="Account"></button>
     </div>
   </header>

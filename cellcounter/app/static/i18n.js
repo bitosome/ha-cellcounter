@@ -145,6 +145,147 @@ const ET = {
   "Four beeps": "Neli piiksu", "Long tone": "Pikk toon", "Warble": "Värelev toon", "Chord": "Akord", "Completion fanfare": "Lõpufanfaar",
   "Error buzz": "Veasumin", "Falling two-note (undo)": "Langev kahekõla (tagasi)", "Low blip": "Madal piiks", "Alarm": "Häire", "Ready chime": "Valmisoleku signaal",
 
+  // sound button, units, restore (0.4)
+  "Muted": "Vaigistatud", "Sound on": "Heli sees", "Sound muted": "Heli vaigistatud",
+  "Sound is muted. Click to turn it on.": "Heli on vaigistatud. Klõpsa sisselülitamiseks.",
+  "Sound is on. Click to mute.": "Heli on sees. Klõpsa vaigistamiseks.",
+  "Sound is muted. Click Muted in the top bar to turn it on.": "Heli on vaigistatud. Klõpsa ülaribal „Vaigistatud”, et see sisse lülitada.",
+  "Restore defaults": "Taasta vaikeväärtused", "Cell types and keys restored": "Rakutüübid ja klahvid taastatud",
+  "Restore the cell types, keys and undo keys of \"{name}\" to the defaults of \"{preset}\"? Your changes to them are lost.":
+    "Taastada profiili „{name}” rakutüübid, klahvid ja tagasivõtu klahvid eelseadistuse „{preset}” järgi? Sinu muudatused neis lähevad kaotsi.",
+  "Power of ten": "Kümne aste", "Quick choice": "Kiirvalik", "Per volume": "Ruumala kohta",
+  "For example 9 for ×10⁹, 6 for ×10⁶, 0 for none.": "Näiteks 9 tähendab ×10⁹, 6 tähendab ×10⁶, 0 – astmeta.",
+  "Or type your own unit": "Või kirjuta oma ühik",
+  "Finished results keep the unit they were counted with. You can also change the unit next to the WBC box in a result.":
+    "Lõpetatud tulemused säilitavad ühiku, millega need loendati. Ühikut saab muuta ka tulemuses WBC lahtri kõrval.",
+
+  // help (0.4)
+  "Contents": "Sisukord", "Everything about Cell Counter, step by step.": "Kõik rakuloendurist samm-sammult.",
+  "What is Cell Counter?": "Mis on rakuloendur?",
+  "Cell Counter helps you count cells under the microscope without looking at the screen. You press one key on the keyboard for every cell you see. The computer counts for you and plays sounds, so you always know how far you are.":
+    "Rakuloendur aitab loendada rakke mikroskoobi all ekraanile vaatamata. Iga nähtud raku kohta vajutad klaviatuuril ühte klahvi. Arvuti loendab sinu eest ja annab helidega märku, nii et tead alati, kui kaugel sa oled.",
+  "It works in a web browser (Chrome, Edge or Firefox). Your keys and settings are saved in your own account, so they are the same on every computer you use.":
+    "See töötab veebibrauseris (Chrome, Edge või Firefox). Sinu klahvid ja seaded salvestatakse sinu kontole, seega on need igas arvutis samad.",
+  "Getting started (the first time)": "Alustamine (esimene kord)",
+  "Open the Cell Counter address in Chrome, Edge or Firefox.": "Ava rakuloenduri aadress Chrome'is, Edge'is või Firefoxis.",
+  "Click \"Create account\". Choose a username and a password (at least 8 characters) and keep them somewhere safe. If the screen asks for a lab code, ask your administrator.":
+    "Klõpsa „Loo konto”. Vali kasutajanimi ja parool (vähemalt 8 märki) ning hoia need kindlas kohas. Kui küsitakse labori koodi, küsi seda administraatorilt.",
+  "Choose your language at the bottom of the sign-in screen, or later in Settings → General.": "Vali keel sisselogimisekraani allosas või hiljem menüüs Seaded → Üldine.",
+  "Open Settings → Cells & keys and check which key belongs to which cell type (see \"Settings, one by one\" below).":
+    "Ava Seaded → Rakud ja klahvid ja vaata, milline klahv kuulub millisele rakutüübile (vt allpool „Seaded ükshaaval”).",
+  "Open Settings → Sounds and press \"Sound tour\" to hear every sound once. Use the headphones you will count with.":
+    "Ava Seaded → Helid ja vajuta „Heliülevaade”, et kõiki helisid üks kord kuulata. Kasuta neid kõrvaklappe, millega hakkad loendama.",
+  "The top bar": "Ülariba",
+  "Count — the counting page.": "Loendus – loendamise leht.",
+  "Results — the counts you have finished on this computer.": "Tulemused – selles arvutis lõpetatud loendused.",
+  "Sound — shows whether you will hear the sounds. Green \"Sound on\": sound works; click it to mute. Red \"Sound off\": click it once to turn sound on (a browser needs one click first). Grey \"Muted\": you muted it; click to turn sound on again.":
+    "Heli – näitab, kas helid on kuulda. Roheline „Heli sees”: heli töötab; klõpsa vaigistamiseks. Punane „Heli väljas”: klõpsa üks kord heli sisselülitamiseks (brauser vajab esmalt ühte klõpsu). Hall „Vaigistatud”: sina vaigistasid heli; klõpsa, et see uuesti sisse lülitada.",
+  "Feedback — write to the administrator about a problem or an idea.": "Tagasiside – kirjuta administraatorile probleemist või ideest.",
+  "Help — this page.": "Abi – see leht.",
+  "Settings — keys, sounds, units, language and more.": "Seaded – klahvid, helid, ühikud, keel ja muu.",
+  "The round letter — your account: change your password or sign out.": "Ümmargune täht – sinu konto: muuda parooli või logi välja.",
+  "A short message sometimes appears at the left of these buttons. \"Saved\" means your changes were saved to your account; it disappears after a moment. \"Offline\" means there is no internet connection: you can keep working and the changes are saved later. \"Not saved\" means something went wrong; click it to try again.":
+    "Nende nuppude vasakule ilmub vahel lühike teade. „Salvestatud” tähendab, et muudatused salvestati sinu kontole; teade kaob hetke pärast. „Võrguühenduseta” tähendab, et internetiühendus puudub: võid edasi töötada ja muudatused salvestatakse hiljem. „Salvestamata” tähendab, et midagi läks valesti; klõpsa sellel uuesti proovimiseks.",
+  "Counting a slide, step by step": "Preparaadi loendamine samm-sammult",
+  "Click Count in the top bar.": "Klõpsa ülaribal „Loendus”.",
+  "At the top left, choose the profile (for example \"WBC differential (100)\"). The profile decides the cell types, the keys and when the count ends.":
+    "Vali üleval vasakul profiil (näiteks „Leukogramm (100)”). Profiil määrab rakutüübid, klahvid ja selle, millal loendus lõpeb.",
+  "If you like, type the slide or sample number in \"Sample ID\". Never type a patient's name.": "Soovi korral kirjuta preparaadi või proovi number lahtrisse „Proovi ID”. Ära kunagi kirjuta patsiendi nime.",
+  "Click Start. You hear a short chime: sound is working.": "Klõpsa „Alusta”. Kuuled lühikest signaali – heli töötab.",
+  "Look into the microscope and press the key of each cell you see. The big number shows how many cells you have counted so far.":
+    "Vaata mikroskoopi ja vajuta iga nähtud raku klahvi. Suur number näitab, mitu rakku oled seni loendanud.",
+  "Listen: a sound plays at the counts you chose (for example every 50 cells), and a special melody plays when the count is complete.":
+    "Kuula: valitud kohtades (näiteks iga 50 raku järel) kõlab heli ja loenduse lõppedes kõlab eriline meloodia.",
+  "Pressed a wrong key? Press Undo (the Backspace key). The last cell is removed. You can undo as many times as you need.":
+    "Vajutasid vale klahvi? Vajuta „Võta tagasi” (Backspace-klahv). Viimane rakk eemaldatakse. Tagasi võtta võib nii mitu korda, kui vaja.",
+  "When the limit is reached, counting stops by itself. Further key presses only give a low buzz, so you cannot count too many.":
+    "Kui piir on täis, peatub loendus ise. Edasised klahvivajutused annavad ainult madala sumina, nii et liiga palju loendada ei saa.",
+  "To count the next slide, click \"New count\".": "Järgmise preparaadi loendamiseks klõpsa „Uus loendus”.",
+  "The buttons on the Count page": "Loenduslehe nupud",
+  "Undo — removes the last counted cell.": "Võta tagasi – eemaldab viimati loendatud raku.",
+  "Stop — ends the count before the limit (it asks first).": "Lõpeta – lõpetab loenduse enne piiri (küsib enne kinnitust).",
+  "Reset — throws the current count away and starts again from zero (it asks first).": "Alusta uuesti – tühistab praeguse loenduse ja alustab nullist (küsib enne kinnitust).",
+  "Important": "Oluline",
+  "Keep the Cell Counter window in front while you count. If you click another program, the app plays an alarm and pauses, because the key presses no longer reach it. Click Resume to continue, and check the number, because keys pressed meanwhile were not counted.":
+    "Hoia loendamise ajal rakuloenduri aken ees. Kui klõpsad mõnes teises programmis, annab rakuloendur häire ja peatub, sest klahvivajutused ei jõua enam temani. Jätkamiseks klõpsa „Jätka” ja kontrolli arvu, sest vahepeal vajutatud klahve ei loendatud.",
+  "Your keys": "Sinu klahvid",
+  "These are the keys of the profile you use now. Change them in Settings → Cells & keys.": "Need on praegu kasutatava profiili klahvid. Muuda neid menüüs Seaded → Rakud ja klahvid.",
+  "What the sounds mean": "Mida helid tähendavad",
+  "Click ▶ to hear a sound.": "Heli kuulamiseks klõpsa ▶.",
+  "If you also want a short click on every key press, switch on \"Click on every key press\" in Settings → Sounds.":
+    "Kui soovid kuulda ka lühikest klikki iga klahvivajutuse peale, lülita menüüs Seaded → Helid sisse „Klikk igal klahvivajutusel”.",
+  "Results after a count": "Tulemused pärast loendust",
+  "When the count is complete, a table appears under the cells: how many of each cell type, and the percentage.":
+    "Kui loendus on valmis, ilmub rakkude alla tabel: iga rakutüübi arv ja protsent.",
+  "Type the white blood cell count (WBC) from the analyser into the WBC box. The app then shows the absolute number of each cell type, in the same unit. The unit (for example ×10⁹/L or ×10⁶/L) can be changed right next to the box.":
+    "Kirjuta analüsaatori leukotsüütide arv (WBC) WBC lahtrisse. Seejärel näitab rakuloendur iga rakutüübi absoluutarvu samas ühikus. Ühikut (näiteks ×10⁹/L või ×10⁶/L) saab muuta otse lahtri kõrval.",
+  "If you counted nucleated red blood cells (NRBC), the app also shows the NRBC-corrected WBC.": "Kui loendasid tuumaga erütrotsüüte (NRBC), näitab rakuloendur ka NRBC-ga korrigeeritud WBC-d.",
+  "Copy copies the result as text, to paste into the laboratory system. CSV saves a file for Excel. Print prints the result.":
+    "„Kopeeri” kopeerib tulemuse tekstina, et see laborisüsteemi kleepida. „CSV” salvestab faili Exceli jaoks. „Prindi” prindib tulemuse.",
+  "The Results page lists the counts finished on this computer. Click a row to open it again. These results are kept only on this computer, so always copy them into the laboratory information system.":
+    "Tulemuste lehel on selles arvutis lõpetatud loendused. Rea uuesti avamiseks klõpsa sellel. Need tulemused on ainult selles arvutis, seega kanna need alati laborisüsteemi.",
+  "Settings, one by one": "Seaded ükshaaval",
+  "Profile, Name and Total limit: which profile you are changing, its name, and the number of cells at which counting stops.":
+    "Profiil, Nimi ja Koguarvu piir: millist profiili muudad, selle nimi ja rakkude arv, mille juures loendus peatub.",
+  "Each row is one cell type: colour, name, short name, key and \"Counted as\".": "Iga rida on üks rakutüüp: värv, nimi, lühinimi, klahv ja „Arvestus”.",
+  "To change a key: click the key button (it then says \"Press a key…\") and press the key you want. If another cell type already had that key, the two swap.":
+    "Klahvi muutmiseks klõpsa klahvinupul (sellele ilmub „Vajuta klahvi…”) ja vajuta soovitud klahvi. Kui see klahv oli juba teisel rakutüübil, vahetavad need kaks klahvid.",
+  "Counted as: \"Total\" counts toward the limit (the normal white cells). \"Extra /100\" is counted separately and shown per 100 cells, for example smudge cells. \"NRBC\" is like Extra and is also used for the corrected WBC.":
+    "Arvestus: „Kokku” arvestatakse piiri sisse (tavalised valgelibled). „Lisa /100” loendatakse eraldi ja näidatakse 100 raku kohta, näiteks purunenud rakud. „NRBC” on nagu „Lisa” ja seda kasutatakse ka korrigeeritud WBC jaoks.",
+  "The ⋯ button at the end of a row opens more options: the cell type's own limit, its click tone, moving it up or down, or removing it.":
+    "Rea lõpus olev nupp ⋯ avab rohkem valikuid: rakutüübi oma piir, selle kliki toon, üles või alla liigutamine või eemaldamine.",
+  "\"+ Add cell type\" adds a new row: press its key, then type its name.": "„+ Lisa rakutüüp” lisab uue rea: vajuta selle klahvi ja kirjuta siis nimi.",
+  "\"Test keys\": press any key to see and hear what it does. Nothing is counted. Press Esc to stop.":
+    "„Testi klahve”: vajuta suvalist klahvi, et näha ja kuulda, mida see teeb. Midagi ei loendata. Lõpetamiseks vajuta Esc.",
+  "Undo: the keys that remove the last cell (Backspace and Num − at first).": "Võta tagasi: klahvid, mis eemaldavad viimase raku (algul Backspace ja Num −).",
+  "Manage profiles: copy, export or import a profile (to share it with a colleague), add a ready-made profile, or delete one.":
+    "Profiilide haldus: tee profiilist koopia, ekspordi või impordi see (et jagada kolleegiga), lisa valmis profiil või kustuta profiil.",
+  "Count sounds: when a sound plays. \"Every 50\" plays at 50, 100, 150…; \"Only at 75\" plays once at 75. The + buttons add common choices. The line underneath shows exactly at which counts you will hear something.":
+    "Loendushelid: millal heli kõlab. „Iga 50” kõlab 50, 100, 150… juures; „Ainult 75” kõlab üks kord 75 juures. Nupud + lisavad levinud valikuid. Allolev rida näitab täpselt, mis arvude juures midagi kuuled.",
+  "Warning before the end: a sound when only this many cells are left.": "Hoiatus enne lõppu: heli, kui jäänud on vaid nii palju rakke.",
+  "Key clicks: switch on to hear a short click on every key press — the same click for all keys, or a different tone for each cell type.":
+    "Klahviklikid: lülita sisse, et kuulda iga klahvivajutuse peale lühikest klikki – kõigile klahvidele sama või igale rakutüübile oma toon.",
+  "Output: the volume, the kind of tone (Soft or Buzzer), and \"Keep headphones awake\", which stops wireless headphones from cutting off the first sound.":
+    "Väljund: helitugevus, tooni liik (Pehme või Piiks) ja „Hoia kõrvaklapid ärkvel”, mis takistab juhtmeta kõrvaklappidel esimest heli ära lõikamast.",
+  "Voice: the computer can say which cell you removed with Undo, the count at each count sound, or \"Count complete\".":
+    "Hääl: arvuti võib öelda, millise raku tagasi võtsid, arvu iga loendusheli juures või „Loendus valmis”.",
+  "Learn the sounds: \"Sound tour\" plays every sound with its name. \"Event sounds\" lets you choose the sounds for the end, Undo and mistakes.":
+    "Õpi helisid: „Heliülevaade” esitab kõik helid koos nimega. „Sündmuste helid” lubab valida helid lõpu, tagasivõtu ja vigade jaoks.",
+  "WBC unit: the unit of the WBC you type. Click a quick choice, or build it yourself: the power of ten (for example 9 for ×10⁹ or 6 for ×10⁶) and the volume (L, mL, µL or mm³). You can also type any unit yourself.":
+    "WBC ühik: sisestatava WBC ühik. Klõpsa kiirvalikul või pane see ise kokku: kümne aste (näiteks 9 tähendab ×10⁹ ja 6 tähendab ×10⁶) ja ruumala (L, mL, µL või mm³). Võid kirjutada ka mis tahes oma ühiku.",
+  "Decimals: how many decimals the absolute numbers and the corrected WBC have.": "Komakohad: mitu komakohta on absoluutarvudel ja korrigeeritud WBC-l.",
+  "Count a held key once: holding a key down counts only one cell.": "All hoitud klahv loeb ühe korra: klahvi all hoidmine loendab ainult ühe raku.",
+  "Ignore double presses: helps when an old keyboard sometimes registers one press twice.": "Eira topeltvajutusi: aitab, kui vana klaviatuur registreerib vahel ühe vajutuse kaks korda.",
+  "Alarm if the window loses focus: warns you when the key presses stop reaching the app.": "Häire, kui aken kaotab fookuse: hoiatab, kui klahvivajutused ei jõua enam rakuloendurini.",
+  "Language: English or Estonian. Theme: light, dark, or the same as the computer.": "Keel: inglise või eesti. Teema: hele, tume või sama mis arvutil.",
+  "Restore presets: puts back the original profiles and settings. Your own changes are lost.": "Taasta eelseadistused: paneb tagasi algsed profiilid ja seaded. Sinu enda muudatused lähevad kaotsi.",
+  "Words used": "Kasutatud sõnad",
+  "Profile — a set of cell types, keys and sounds for one kind of count, for example a WBC differential of 100 cells.":
+    "Profiil – ühe loendusliigi rakutüübid, klahvid ja helid, näiteks 100 rakuga leukogramm.",
+  "Limit — the number of cells at which counting stops, for example 100.": "Piir – rakkude arv, mille juures loendus peatub, näiteks 100.",
+  "WBC — white blood cell count, from the analyser.": "WBC – leukotsüütide arv analüsaatorist.",
+  "NRBC — nucleated red blood cells. They are counted alongside but not in the 100 white cells.": "NRBC – tuumaga erütrotsüüdid. Neid loendatakse kõrvale, kuid mitte 100 valgelible hulka.",
+  "Extra /100 — a cell type counted alongside the others and shown per 100 counted cells.": "Lisa /100 – rakutüüp, mida loendatakse teiste kõrval ja näidatakse 100 loendatud raku kohta.",
+  "Absolute count — WBC × percentage ÷ 100: how many of that cell type there are in the blood.": "Absoluutarv – WBC × protsent ÷ 100: kui palju seda rakutüüpi on veres.",
+  "Sample ID — the slide or sample number. Never a patient's name.": "Proovi ID – preparaadi või proovi number. Mitte kunagi patsiendi nimi.",
+  "If something does not work": "Kui midagi ei tööta",
+  "I hear nothing: look at the Sound button in the top bar. If it is red or says Muted, click it. Check that the headphones are plugged in and that the computer's own volume is up.":
+    "Ma ei kuule midagi: vaata ülariba nuppu „Heli”. Kui see on punane või näitab „Vaigistatud”, klõpsa sellel. Kontrolli, et kõrvaklapid on ühendatud ja arvuti enda helitugevus on üleval.",
+  "Keys do not count: click once anywhere on the Cell Counter page so that it is in front, and try again. Settings → Cells & keys → Test keys shows what each key does.":
+    "Klahvid ei loenda: klõpsa üks kord kuskil rakuloenduri lehel, et see oleks ees, ja proovi uuesti. Seaded → Rakud ja klahvid → Testi klahve näitab, mida iga klahv teeb.",
+  "The screen says \"Counting paused\": another program took the keyboard. Click Resume. Keys pressed meanwhile were not counted, so check the number.":
+    "Ekraanil on „Loendus peatatud”: teine programm võttis klaviatuuri endale. Klõpsa „Jätka”. Vahepeal vajutatud klahve ei loendatud, seega kontrolli arvu.",
+  "I counted a wrong cell: press Undo.": "Loendasin vale raku: vajuta „Võta tagasi”.",
+  "I forgot my password: ask the administrator to set a new one. Then change it yourself: round letter → Change password.":
+    "Unustasin parooli: palu administraatoril määrata uus. Seejärel muuda see ise: ümmargune täht → Muuda parooli.",
+  "It says \"Offline\": you can keep counting. Your settings are saved when the connection is back.": "Kuvatakse „Võrguühenduseta”: võid edasi loendada. Seaded salvestatakse, kui ühendus taastub.",
+  "Anything else: tell us with Feedback in the top bar.": "Muu mure: anna teada ülariba nupuga „Tagasiside”.",
+  "Privacy and good practice": "Privaatsus ja hea tava",
+  "Never type patient names. Use the slide or sample number.": "Ära kunagi kirjuta patsiendi nime. Kasuta preparaadi või proovi numbrit.",
+  "The result in the laboratory information system is the official record.": "Ametlik tulemus on laborisüsteemis.",
+  "On a shared computer, sign out when you finish (round letter → Sign out).": "Ühises arvutis logi lõpetades välja (ümmargune täht → Logi välja).",
+  "Use headphones in a shared lab so that the sounds are clear and do not disturb others.": "Ühises laboris kasuta kõrvaklappe, et helid oleksid selged ega segaks teisi.",
+
   // validation (core.js)
   "The profile needs a name.": "Profiil vajab nime.", "The total limit must be a whole number from 1 to {max}, or empty for no limit.": "Koguarvu piir peab olema täisarv 1 kuni {max} või tühi (piiranguta).",
   "Add at least one cell type.": "Lisa vähemalt üks rakutüüp.", "At least one cell type must count toward the total.": "Vähemalt üks rakutüüp peab arvestuma koguarvu.",

@@ -79,7 +79,7 @@ function saveProfiles() {
 
 function applyAudioSettings() {
   const s = state.settings;
-  feedback.configure({ volume: s.volume, clickVolume: s.clickVolume, alertVolume: s.alertVolume, timbre: s.timbre, keepAwake: s.keepAwake });
+  feedback.configure({ volume: s.volume, clickVolume: s.clickVolume, alertVolume: s.alertVolume, timbre: s.timbre, keepAwake: s.keepAwake, muted: !!s.muted });
 }
 
 function announce(text) {
@@ -149,7 +149,7 @@ function applyLang(lang) {
   store.setDeviceLang(getLang());
   translatePage();
   updateSoundStatus();
-  setSync(state.sync.status);
+  setSync(state.sync.status, undefined, true);
 }
 
 function langSwitch(onchange) {
@@ -213,9 +213,16 @@ function updateSoundStatus(st = feedback.state) {
   const b = $("sound");
   if (!b) return;
   const on = st === "running";
-  b.className = `soundpill ${on ? "on" : "off"}`;
-  b.textContent = on ? t("Sound") : t("Sound off");
-  b.title = on ? t("Sound is on. Click for a test chime.") : t("Click to turn sound on (browsers need a click first)");
+  const muted = !!state.settings.muted;
+  const mode = !on ? "off" : muted ? "muted" : "on";
+  b.className = `soundpill ${mode}`;
+  b.setAttribute("aria-pressed", String(on && !muted));
+  b.textContent = { off: t("Sound off"), muted: t("Muted"), on: t("Sound on") }[mode];
+  b.title = {
+    off: t("Click to turn sound on (browsers need a click first)"),
+    muted: t("Sound is muted. Click to turn it on."),
+    on: t("Sound is on. Click to mute."),
+  }[mode];
   if (!on && state.armed && inProgress() && state.view === "count" && st !== "off") {
     state.audioLost = true;
     feedback.unlock();
@@ -270,6 +277,7 @@ async function arm({ chime = false } = {}) {
     requestWakeLock();
   }
   if (chime) feedback.play("ready");
+  if (chime && state.settings.muted) toast(t("Sound is muted. Click Muted in the top bar to turn it on."));
   state.paused = false;
   state.audioLost = !feedback.ready && inProgress();
   updateOverlay();
@@ -689,6 +697,17 @@ function renderResults(entry, live) {
     type: "text", maxlength: "40", value: entry.sampleId || "", placeholder: t("Sample ID"), "aria-label": t("Sample ID"),
     oninput: (e) => { entry.sampleId = e.target.value.slice(0, 40); store.saveHistory(state.history); },
   });
+  const units = core.WBC_UNITS.includes(unit) ? core.WBC_UNITS : [unit, ...core.WBC_UNITS];
+  const unitPicker = h("select", {
+    class: "unitpick", "aria-label": t("WBC unit"), title: t("WBC unit"),
+    onchange: (e) => {
+      entry.unit = e.target.value;
+      state.settings.wbcUnit = e.target.value;
+      saveSettings();
+      store.saveHistory(state.history);
+      if (live) renderCount(); else renderHistory();
+    },
+  }, units.map((u) => h("option", { value: u, selected: u === unit, text: u })));
   const metaText = () => ({ profileName: entry.profile.name, sampleId: entry.sampleId, finishedAt: entry.finishedAt, finishedEarly: entry.finishedEarly, limit: entry.profile.limit, unit });
 
   wrap.append(
@@ -696,7 +715,7 @@ function renderResults(entry, live) {
       h("h2", { text: entry.sampleId ? `${t("Results")} · ${entry.sampleId}` : t("Results") }),
       h("div", { class: "toolbar noprint" },
         sampleInput,
-        h("label", { class: "inline-field" }, wbcInput, h("span", { class: "unit", text: unit })),
+        h("label", { class: "inline-field" }, wbcInput, unitPicker),
         h("button", { class: "ghost", onclick: () => copyText(core.reportText(metaText(), core.results(entry.profile, entry.counts, entry.wbc, dec))), text: t("Copy") }),
         h("button", { class: "ghost", onclick: () => download(`cellcount-${(entry.sampleId || "result").replace(/[^\w-]+/g, "_")}.csv`, "text/csv", core.reportCsv([{ ...entry, unit, decimals: dec }])), text: t("CSV") }),
         h("button", { class: "ghost", onclick: () => window.print(), text: t("Print") }))),
@@ -799,6 +818,26 @@ function keyButton(code, target) {
   });
 }
 
+/** The preset a profile came from (also for copies such as "wbc100_copy"), else the first preset. */
+function presetFor(profile) {
+  const presets = core.presetProfiles(getLang());
+  return presets.find((p) => profile.id === p.id || profile.id.startsWith(`${p.id}_`)) || presets[0];
+}
+
+/** Settings → Cells & keys → Restore defaults: cell types, keys and undo keys back to the preset. */
+function restoreDefaultCells() {
+  const d = state.draft;
+  const src = presetFor(d);
+  if (!confirm(t("Restore the cell types, keys and undo keys of \"{name}\" to the defaults of \"{preset}\"? Your changes to them are lost.", { name: d.name, preset: src.name }))) return;
+  if (inProgress() && !confirm(t("This discards the current count. Continue?"))) return;
+  d.cells = clone(src.cells);
+  d.undoKeys = [...src.undoKeys];
+  state.expanded.clear();
+  state.session = null;
+  if (commitDraft()) toast(t("Cell types and keys restored"));
+  renderSettings();
+}
+
 const ROLE_OPTIONS = [["total", "Total"], ["extra", "Extra /100"], ["nrbc", "NRBC"]];
 
 function renderCellsPanel() {
@@ -891,7 +930,10 @@ function renderCellsPanel() {
     state.testing ? h("div", { id: "testlog", class: "testlog", "aria-live": "polite" }) : null,
     h("div", { class: "cellhead", "aria-hidden": "true" }, h("span", {}), h("span", { text: t("Cell type") }), h("span", { text: t("Short") }), h("span", { text: t("Key") }), h("span", { text: t("Counted as") }), h("span", {})),
     h("div", { class: "celllist" }, d.cells.map(cellRow)),
-    h("div", { class: "toolbar" }, h("button", { class: "ghost", onclick: addCell, text: t("+ Add cell type") })),
+    h("div", { class: "toolbar" },
+      h("button", { class: "ghost", onclick: addCell, text: t("+ Add cell type") }),
+      h("span", { class: "spacer" }),
+      h("button", { class: "ghost", onclick: restoreDefaultCells, text: t("Restore defaults") })),
     h("p", { class: "sec-foot", text: t("Counted as — Total: counts toward the limit. Extra /100: counted alongside, reported per 100 counted cells (e.g. smudge cells). NRBC: like extra, and gives the NRBC-corrected WBC in the results.") }));
 
   const undoSec = section(t("Undo"), t("Removes the last counted cell."),
@@ -1026,30 +1068,35 @@ function renderSoundsPanel() {
 
 function renderResultsPanel() {
   const s = state.settings;
-  const preset = core.WBC_UNITS.includes(s.wbcUnit);
+  const unit = s.wbcUnit || core.DEFAULT_UNIT;
+  const parsed = core.parseUnit(unit);
   const set = (k, v) => { s[k] = v; saveSettings(); renderSettings(); };
-  const custom = h("input", {
-    type: "text", maxlength: "16", value: preset ? "" : s.wbcUnit, placeholder: t("e.g. ×10⁹/L"), "aria-label": t("Custom unit"),
-    oninput: (e) => { s.wbcUnit = e.target.value.trim() || core.DEFAULT_UNIT; saveSettings(); drawExample(); },
+  const build = (exp, per) => set("wbcUnit", core.formatUnit(exp, per));
+  const cur = parsed || { exp: 9, per: "L" };
+  const expInput = h("input", {
+    type: "number", class: "num-input exp", min: "-12", max: "15", step: "1", value: parsed ? String(cur.exp) : "", "aria-label": t("Power of ten"),
+    onchange: (e) => { const v = parseInt(e.target.value, 10); build(Number.isFinite(v) ? v : 0, cur.per); },
   });
-  const example = h("p", { class: "example" });
-  const drawExample = () => {
-    const unit = s.wbcUnit || core.DEFAULT_UNIT;
-    const big = /µL|mm³/.test(unit) && !/×10/.test(unit);
-    const wbc = big ? 7400 : 7.4;
-    const dec = s.wbcDecimals ?? 2;
-    example.textContent = t("Example: WBC {wbc} {unit}, neutrophils 60% → {abs} {unit}", { wbc, unit, abs: (wbc * 0.6).toFixed(dec) });
-  };
-  drawExample();
+  const custom = h("input", {
+    type: "text", maxlength: "16", value: parsed ? "" : unit, placeholder: t("e.g. ×10⁹/L"), "aria-label": t("Custom unit"),
+    onchange: (e) => { const v = e.target.value.trim(); if (v) set("wbcUnit", v); },
+  });
+  const dec = s.wbcDecimals ?? 2;
+  const big = cur.exp <= 3;
+  const wbc = big ? 7400 : 7.4;
   return [section(t("Results"), t("Enter the WBC from the analyser after a count to get absolute counts and the NRBC-corrected WBC."),
-    srow(t("WBC unit"), t("Absolute counts use the same unit as the WBC you enter; the formula is the same for every unit."), h("select", {
-      "aria-label": t("WBC unit"),
-      onchange: (e) => { if (e.target.value === "custom") { s.wbcUnit = ""; saveSettings(); renderSettings(); } else set("wbcUnit", e.target.value); },
-    }, core.WBC_UNITS.map((u) => h("option", { value: u, selected: u === s.wbcUnit, text: u })), h("option", { value: "custom", selected: !preset, text: t("Custom…") }))),
-    preset ? null : srow(t("Custom unit"), null, custom),
-    srow(t("Decimals"), t("For absolute counts and the corrected WBC."), seg([[0, "0"], [1, "1"], [2, "2"], [3, "3"]], s.wbcDecimals ?? 2, (v) => set("wbcDecimals", v), t("Decimals"))),
-    example,
-    h("p", { class: "sec-foot", text: t("Finished results keep the unit they were counted with.") }))];
+    srow(t("WBC unit"), t("Absolute counts use the same unit as the WBC you enter; the formula is the same for every unit."),
+      h("span", { class: "unitnow", text: unit })),
+    srow(t("Quick choice"), null, h("div", { class: "toolbar wrap" },
+      core.WBC_UNITS.map((u) => h("button", { class: `chipbtn ${u === unit ? "on" : ""}`, "aria-pressed": String(u === unit), onclick: () => set("wbcUnit", u), text: u })))),
+    srow(t("Power of ten"), t("For example 9 for ×10⁹, 6 for ×10⁶, 0 for none."), h("span", { class: "unitbuild" },
+      h("span", { class: "muted", text: "×10^" }), expInput,
+      h("span", { class: "muted", text: "/" }),
+      seg(core.UNIT_VOLUMES.map((v) => [v, v]), parsed ? cur.per : "", (v) => build(cur.exp, v), t("Per volume")))),
+    srow(t("Or type your own unit"), null, custom),
+    srow(t("Decimals"), t("For absolute counts and the corrected WBC."), seg([[0, "0"], [1, "1"], [2, "2"], [3, "3"]], dec, (v) => set("wbcDecimals", v), t("Decimals"))),
+    h("p", { class: "example", text: t("Example: WBC {wbc} {unit}, neutrophils 60% → {abs} {unit}", { wbc, unit, abs: (wbc * 0.6).toFixed(dec) }) }),
+    h("p", { class: "sec-foot", text: t("Finished results keep the unit they were counted with. You can also change the unit next to the WBC box in a result.") }))];
 }
 
 // ---------------------------------------------------------------- settings: general
@@ -1151,31 +1198,131 @@ function renderHistory() {
 function renderHelp() {
   const p = activeProfile();
   const sound = (id) => h("button", { class: "linkish", onclick: () => preview(() => feedback.play(id)), text: `▶ ${t(SOUND_LABELS[id])}` });
-  $("view-help").replaceChildren(h("div", { class: "help" },
-    section(t("Counting without looking"), null,
-      h("ol", { class: "steps" },
-        h("li", { text: t("Settings → Cells & keys: click each cell's key and press the key to use. Test keys checks them by ear.") }),
-        h("li", { text: t("Settings → Sounds: choose when sounds play (every 10, every 50, only at 75…), then play the sound tour with your headphones.") }),
-        h("li", { text: t("Count: click Start (a chime confirms sound) and keep the window in front.") }),
-        h("li", { text: t("Press a key per cell. Keys after the end are refused with a buzz, so you cannot over-count. Undo removes the last cell.") }),
-        h("li", { text: t("At the end, enter the analyser's WBC for absolute counts and the NRBC-corrected WBC, then copy, export or print.") }))),
-    section(`${t("Keys")} — ${p.name}`, null,
+  const para = (...keys) => keys.map((k) => h("p", { text: t(k) }));
+  const list = (...keys) => h("ul", {}, keys.map((k) => h("li", { text: t(k) })));
+  const steps = (...keys) => h("ol", { class: "steps" }, keys.map((k) => h("li", { text: t(k) })));
+  const sub = (title) => h("h3", { text: t(title) });
+
+  const sections = [
+    ["about", "What is Cell Counter?", () => para(
+      "Cell Counter helps you count cells under the microscope without looking at the screen. You press one key on the keyboard for every cell you see. The computer counts for you and plays sounds, so you always know how far you are.",
+      "It works in a web browser (Chrome, Edge or Firefox). Your keys and settings are saved in your own account, so they are the same on every computer you use.")],
+    ["start", "Getting started (the first time)", () => steps(
+      "Open the Cell Counter address in Chrome, Edge or Firefox.",
+      "Click \"Create account\". Choose a username and a password (at least 8 characters) and keep them somewhere safe. If the screen asks for a lab code, ask your administrator.",
+      "Choose your language at the bottom of the sign-in screen, or later in Settings → General.",
+      "Open Settings → Cells & keys and check which key belongs to which cell type (see \"Settings, one by one\" below).",
+      "Open Settings → Sounds and press \"Sound tour\" to hear every sound once. Use the headphones you will count with.")],
+    ["topbar", "The top bar", () => [list(
+      "Count — the counting page.",
+      "Results — the counts you have finished on this computer.",
+      "Sound — shows whether you will hear the sounds. Green \"Sound on\": sound works; click it to mute. Red \"Sound off\": click it once to turn sound on (a browser needs one click first). Grey \"Muted\": you muted it; click to turn sound on again.",
+      "Feedback — write to the administrator about a problem or an idea.",
+      "Help — this page.",
+      "Settings — keys, sounds, units, language and more.",
+      "The round letter — your account: change your password or sign out."),
+    ...para("A short message sometimes appears at the left of these buttons. \"Saved\" means your changes were saved to your account; it disappears after a moment. \"Offline\" means there is no internet connection: you can keep working and the changes are saved later. \"Not saved\" means something went wrong; click it to try again.")]],
+    ["counting", "Counting a slide, step by step", () => [steps(
+      "Click Count in the top bar.",
+      "At the top left, choose the profile (for example \"WBC differential (100)\"). The profile decides the cell types, the keys and when the count ends.",
+      "If you like, type the slide or sample number in \"Sample ID\". Never type a patient's name.",
+      "Click Start. You hear a short chime: sound is working.",
+      "Look into the microscope and press the key of each cell you see. The big number shows how many cells you have counted so far.",
+      "Listen: a sound plays at the counts you chose (for example every 50 cells), and a special melody plays when the count is complete.",
+      "Pressed a wrong key? Press Undo (the Backspace key). The last cell is removed. You can undo as many times as you need.",
+      "When the limit is reached, counting stops by itself. Further key presses only give a low buzz, so you cannot count too many.",
+      "To count the next slide, click \"New count\"."),
+    sub("The buttons on the Count page"),
+    list("Undo — removes the last counted cell.", "Stop — ends the count before the limit (it asks first).", "Reset — throws the current count away and starts again from zero (it asks first)."),
+    sub("Important"),
+    ...para("Keep the Cell Counter window in front while you count. If you click another program, the app plays an alarm and pauses, because the key presses no longer reach it. Click Resume to continue, and check the number, because keys pressed meanwhile were not counted.")]],
+    ["keys", "Your keys", () => [
+      ...para("These are the keys of the profile you use now. Change them in Settings → Cells & keys."),
       h("div", { class: "scrollx" }, h("table", { class: "table" },
         h("tbody", {},
           p.cells.map((c) => h("tr", {}, h("td", {}, h("kbd", { text: core.keyLabel(c.key) })), h("td", { text: c.name }), h("td", { class: "muted", text: { total: "", extra: t("extra /100"), nrbc: "NRBC" }[core.cellRole(c)] }))),
-          h("tr", {}, h("td", {}, p.undoKeys.map((k) => h("kbd", { text: core.keyLabel(k) }))), h("td", { text: t("Undo last") }), h("td", {})))))),
-    section(t("Sounds"), null,
+          h("tr", {}, h("td", {}, p.undoKeys.map((k) => h("kbd", { text: core.keyLabel(k) }))), h("td", { text: t("Undo last cell") }), h("td", {})))))]],
+    ["sounds", "What the sounds mean", () => [
+      ...para("Click ▶ to hear a sound."),
       h("ul", { class: "legend" },
         [...p.milestones].sort((a, b) => a.every - b.every).map((m) => h("li", {}, `${t("{rule} cells", { rule: ruleLabel(m) })} `, sound(m.sound))),
         p.warnBefore ? h("li", {}, `${t("{n} left", { n: p.warnBefore })} `, sound(p.sounds.warning)) : null,
         h("li", {}, `${t("Count complete")} `, sound(p.sounds.complete)),
-        h("li", {}, `${t("Key refused")} `, sound(p.sounds.rejected)),
-        h("li", {}, `${t("Window lost focus")} `, sound("alarm")))),
-    section(t("Good practice"), null,
-      h("ul", {},
-        h("li", { text: t("Use slide or accession numbers, never patient names.") }),
-        h("li", { text: t("The result in the laboratory information system is the record.") }),
-        h("li", { text: t("Use headphones in a shared lab.") })))));
+        h("li", {}, `${t("Undo")} `, sound(p.sounds.undo)),
+        h("li", {}, `${t("Key refused after the end")} `, sound(p.sounds.rejected)),
+        h("li", {}, `${t("Key with no cell")} `, sound(p.sounds.unmapped)),
+        h("li", {}, `${t("Window lost focus")} `, sound("alarm")),
+        h("li", {}, `${t("Start")} `, sound("ready"))),
+      ...para("If you also want a short click on every key press, switch on \"Click on every key press\" in Settings → Sounds.")]],
+    ["results", "Results after a count", () => list(
+      "When the count is complete, a table appears under the cells: how many of each cell type, and the percentage.",
+      "Type the white blood cell count (WBC) from the analyser into the WBC box. The app then shows the absolute number of each cell type, in the same unit. The unit (for example ×10⁹/L or ×10⁶/L) can be changed right next to the box.",
+      "If you counted nucleated red blood cells (NRBC), the app also shows the NRBC-corrected WBC.",
+      "Copy copies the result as text, to paste into the laboratory system. CSV saves a file for Excel. Print prints the result.",
+      "The Results page lists the counts finished on this computer. Click a row to open it again. These results are kept only on this computer, so always copy them into the laboratory information system.")],
+    ["settings", "Settings, one by one", () => [
+      sub("Cells & keys"),
+      list(
+        "Profile, Name and Total limit: which profile you are changing, its name, and the number of cells at which counting stops.",
+        "Each row is one cell type: colour, name, short name, key and \"Counted as\".",
+        "To change a key: click the key button (it then says \"Press a key…\") and press the key you want. If another cell type already had that key, the two swap.",
+        "Counted as: \"Total\" counts toward the limit (the normal white cells). \"Extra /100\" is counted separately and shown per 100 cells, for example smudge cells. \"NRBC\" is like Extra and is also used for the corrected WBC.",
+        "The ⋯ button at the end of a row opens more options: the cell type's own limit, its click tone, moving it up or down, or removing it.",
+        "\"+ Add cell type\" adds a new row: press its key, then type its name.",
+        "\"Test keys\": press any key to see and hear what it does. Nothing is counted. Press Esc to stop.",
+        "Undo: the keys that remove the last cell (Backspace and Num − at first).",
+        "Manage profiles: copy, export or import a profile (to share it with a colleague), add a ready-made profile, or delete one."),
+      sub("Sounds"),
+      list(
+        "Count sounds: when a sound plays. \"Every 50\" plays at 50, 100, 150…; \"Only at 75\" plays once at 75. The + buttons add common choices. The line underneath shows exactly at which counts you will hear something.",
+        "Warning before the end: a sound when only this many cells are left.",
+        "Key clicks: switch on to hear a short click on every key press — the same click for all keys, or a different tone for each cell type.",
+        "Output: the volume, the kind of tone (Soft or Buzzer), and \"Keep headphones awake\", which stops wireless headphones from cutting off the first sound.",
+        "Voice: the computer can say which cell you removed with Undo, the count at each count sound, or \"Count complete\".",
+        "Learn the sounds: \"Sound tour\" plays every sound with its name. \"Event sounds\" lets you choose the sounds for the end, Undo and mistakes."),
+      sub("Results"),
+      list(
+        "WBC unit: the unit of the WBC you type. Click a quick choice, or build it yourself: the power of ten (for example 9 for ×10⁹ or 6 for ×10⁶) and the volume (L, mL, µL or mm³). You can also type any unit yourself.",
+        "Decimals: how many decimals the absolute numbers and the corrected WBC have."),
+      sub("General"),
+      list(
+        "Count a held key once: holding a key down counts only one cell.",
+        "Ignore double presses: helps when an old keyboard sometimes registers one press twice.",
+        "Alarm if the window loses focus: warns you when the key presses stop reaching the app.",
+        "Language: English or Estonian. Theme: light, dark, or the same as the computer.",
+        "Restore presets: puts back the original profiles and settings. Your own changes are lost."),
+    ]],
+    ["words", "Words used", () => list(
+      "Profile — a set of cell types, keys and sounds for one kind of count, for example a WBC differential of 100 cells.",
+      "Limit — the number of cells at which counting stops, for example 100.",
+      "WBC — white blood cell count, from the analyser.",
+      "NRBC — nucleated red blood cells. They are counted alongside but not in the 100 white cells.",
+      "Extra /100 — a cell type counted alongside the others and shown per 100 counted cells.",
+      "Absolute count — WBC × percentage ÷ 100: how many of that cell type there are in the blood.",
+      "Sample ID — the slide or sample number. Never a patient's name.")],
+    ["trouble", "If something does not work", () => list(
+      "I hear nothing: look at the Sound button in the top bar. If it is red or says Muted, click it. Check that the headphones are plugged in and that the computer's own volume is up.",
+      "Keys do not count: click once anywhere on the Cell Counter page so that it is in front, and try again. Settings → Cells & keys → Test keys shows what each key does.",
+      "The screen says \"Counting paused\": another program took the keyboard. Click Resume. Keys pressed meanwhile were not counted, so check the number.",
+      "I counted a wrong cell: press Undo.",
+      "I forgot my password: ask the administrator to set a new one. Then change it yourself: round letter → Change password.",
+      "It says \"Offline\": you can keep counting. Your settings are saved when the connection is back.",
+      "Anything else: tell us with Feedback in the top bar.")],
+    ["privacy", "Privacy and good practice", () => list(
+      "Never type patient names. Use the slide or sample number.",
+      "The result in the laboratory information system is the official record.",
+      "On a shared computer, sign out when you finish (round letter → Sign out).",
+      "Use headphones in a shared lab so that the sounds are clear and do not disturb others.")],
+  ];
+
+  const toc = h("nav", { class: "helptoc", "aria-label": t("Contents") },
+    h("div", { class: "eyebrow", text: t("Contents") }),
+    h("ol", {}, sections.map(([id, title]) => h("li", {}, h("button", { class: "linkish", onclick: () => $(`help-${id}`).scrollIntoView({ behavior: "smooth", block: "start" }), text: t(title) })))));
+
+  $("view-help").replaceChildren(h("div", { class: "help" },
+    h("header", { class: "help-head" }, h("h1", { text: t("Help") }), h("p", { class: "muted", text: t("Everything about Cell Counter, step by step.") })),
+    toc,
+    sections.map(([id, title, body]) => h("section", { class: "sec", id: `help-${id}` }, h("h2", { text: t(title) }), body()))));
 }
 
 // ---------------------------------------------------------------- account and sync
@@ -1206,7 +1353,7 @@ const SYNC_TEXT = {
   error: ["bad", "Not saved", "Could not save"],
 };
 
-function setSync(status, message) {
+function setSync(status, message, quiet = false) {
   state.sync.status = status;
   const el = $("syncstate");
   if (!el) return;
@@ -1214,6 +1361,13 @@ function setSync(status, message) {
   el.className = `syncstate ${cls}`;
   el.textContent = t(text);
   el.title = message ? `${t(title)}: ${message}` : t(title);
+  // "Saved" is a short confirmation; problems stay visible until they are solved.
+  clearTimeout(setSync.timer);
+  if (status === "saved") {
+    el.classList.add("fading");
+    setSync.timer = setTimeout(() => { el.hidden = true; }, quiet ? 0 : 2500);
+  }
+  el.hidden = status === "saved" && quiet;
 }
 
 /** Profiles and settings changed: save them to the account shortly. */
@@ -1310,7 +1464,7 @@ async function afterLogin(username, { offline = false } = {}) {
   if (push || store.isDirty()) {
     if (offline) { store.setDirty(true); setSync("offline"); } else { await pushNow(); }
   } else {
-    setSync(offline ? "offline" : "saved");
+    setSync(offline ? "offline" : "saved", undefined, true);
   }
   if (offline) toast(t("Offline: using the copy on this computer. Changes upload later."));
 }
@@ -1454,7 +1608,7 @@ function show(view) {
   if (view !== "settings") { state.capture = null; state.testing = false; stopTour(); }
   state.view = view;
   for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== `view-${view}`;
-  for (const b of document.querySelectorAll("nav.mainnav [data-view]")) b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false");
+  for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false");
   if (view === "count") renderCount();
   if (view === "history") renderHistory();
   if (view === "settings") renderSettings();
@@ -1469,10 +1623,21 @@ async function boot() {
   $("feedbackbtn").addEventListener("click", (e) => { e.currentTarget.blur(); showFeedback(); });
   $("sound").addEventListener("click", async (e) => {
     e.currentTarget.blur();
+    const wasRunning = feedback.ready;
     await feedback.unlock();
+    if (wasRunning) {
+      state.settings.muted = !state.settings.muted;
+      saveSettings();
+      toast(state.settings.muted ? t("Sound muted") : t("Sound on"));
+    } else {
+      state.settings.muted = false;
+      saveSettings();
+    }
     applyAudioSettings();
-    feedback.play("ready");
+    updateSoundStatus();
+    if (!state.settings.muted) feedback.play("ready");
   });
+  $("settingsbtn").addEventListener("click", (e) => { e.currentTarget.blur(); show("settings"); });
   $("userbtn").addEventListener("click", (e) => { e.currentTarget.blur(); showAccount(); });
   $("helpbtn").addEventListener("click", (e) => { e.currentTarget.blur(); show("help"); });
   $("syncstate").addEventListener("click", () => { if (state.user && store.isDirty()) pushNow(); });

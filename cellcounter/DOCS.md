@@ -25,7 +25,9 @@ choice is saved to their account. Estonian browsers start in Estonian.
 per 100 counted cells (e.g. smudge cells); *NRBC* is like extra and also gives the NRBC-corrected
 WBC. Own limit, click tone and order are under ⋯ in each row.
 
-Changes are saved at once. Problems (a cell without a key, a limit below a cell's own limit) are
+**Restore defaults** puts the cell types, keys and undo keys back to the profile's preset.
+
+Changes are saved at once (the header shows "Saved" briefly). Problems (a cell without a key, a limit below a cell's own limit) are
 listed in red and that change is not saved until they are fixed.
 
 ## Sound (Settings → Sound)
@@ -42,8 +44,9 @@ Sound is the main feedback channel, because you count with your eyes on the micr
 - **Play sound tour** plays every sound of the profile in order with its name.
 - Volumes for clicks and for count sounds/alarms; **Keep headphones awake** (on by default) stops
   wireless and USB headsets from switching off between sounds.
-- The header shows **Sound on** (green) or **Sound off** (red). Start plays a short chime to prove
-  sound works. If the audio output stops during a count, counting is interrupted with a notice.
+- The **Sound** button in the header is an on/off switch: green **Sound on**, grey **Muted**, or red
+  **Sound off** until the browser allows sound (one click). Start plays a short chime to prove sound
+  works. If the audio output stops during a count, counting is interrupted with a notice.
 
 | Event | Default sound |
 | --- | --- |
@@ -74,8 +77,9 @@ the speakers or headphones instead.
 
 ## Results and units
 
-Settings → Results sets the WBC unit (×10⁹/L, ×10³/µL, ×10⁶/L, ×10⁶/mL, /µL, /mm³ or your own) and
-the number of decimals. Enter the analyser's WBC after a count: absolute counts are WBC × % / 100
+Settings → Results sets the WBC unit — a quick choice (×10⁹/L, ×10⁶/L, ×10³/µL, ×10⁶/mL, /µL, /mm³),
+a power of ten plus a volume (e.g. 6 and mL → ×10⁶/mL), or any text — and the number of decimals.
+The unit can also be changed next to the WBC box in a result. Enter the analyser's WBC after a count: absolute counts are WBC × % / 100
 and the NRBC-corrected WBC is WBC × 100 / (100 + NRBC per 100 WBC), both in the same unit as the
 WBC entered. Finished results keep the unit they were counted with; CSV exports have a unit column.
 

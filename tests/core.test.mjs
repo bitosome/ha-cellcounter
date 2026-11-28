@@ -236,3 +236,15 @@ test("Estonian presets and translated validation", () => {
   const errs = core.validateProfile(p, (k) => `«${k}»`);
   assert.deepEqual(errs, ["«The profile needs a name.»"]);
 });
+
+test("units: build and parse powers of ten", () => {
+  assert.equal(core.formatUnit(6, "L"), "×10⁶/L");
+  assert.equal(core.formatUnit(12, "mL"), "×10¹²/mL");
+  assert.equal(core.formatUnit(-3, "L"), "×10⁻³/L");
+  assert.equal(core.formatUnit(0, "µL"), "/µL");
+  assert.deepEqual(core.parseUnit("×10⁹/L"), { exp: 9, per: "L" });
+  assert.deepEqual(core.parseUnit("x10^6/L"), { exp: 6, per: "L" });
+  assert.deepEqual(core.parseUnit("/mm3"), { exp: 0, per: "mm³" });
+  assert.equal(core.parseUnit("cells per field"), null);
+  for (const u of core.WBC_UNITS) assert.equal(core.formatUnit(core.parseUnit(u).exp, core.parseUnit(u).per), u);
+});

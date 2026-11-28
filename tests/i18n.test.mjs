@@ -13,9 +13,13 @@ const constants = (name) => {
   return [...m[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).filter((x) => /[A-Z]/.test(x[0]) && x.length > 2);
 };
 
+const helpBody = app.slice(app.indexOf("function renderHelp()"), app.indexOf("\n}\n", app.indexOf("function renderHelp()")));
+const helpStrings = [...helpBody.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => unescape(m[1]))
+  .filter((x) => /^[A-Z"“]/.test(x) && x.length > 3 && !/^[a-z-]+$/.test(x));
+
 test("every interface string has an Estonian translation", () => {
   const keys = new Set([
-    ...keysIn(app, "t"), ...keysIn(core, "tr"), ...Object.values(SOUND_LABELS),
+    ...keysIn(app, "t"), ...helpStrings, ...keysIn(core, "tr"), ...Object.values(SOUND_LABELS),
     ...constants("SYNC_TEXT"), ...constants("ROLE_OPTIONS"), ...constants("SETTINGS_TABS"),
     "Count", "Results", "Settings", "Feedback", "Help", "Send feedback", "Account",
   ]);

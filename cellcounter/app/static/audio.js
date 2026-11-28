@@ -86,7 +86,7 @@ export class Feedback {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       this.ctx = new Ctx({ latencyHint: "interactive" });
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.volume;
+      this.master.gain.value = this.muted ? 0 : this.volume;
       this.master.connect(this.ctx.destination);
       this.ctx.onstatechange = () => {
         if (this.onstate) this.onstate(this.ctx.state);
@@ -100,13 +100,14 @@ export class Feedback {
     return this.ready;
   }
 
-  configure({ volume, clickVolume, alertVolume, timbre, keepAwake }) {
+  configure({ volume, clickVolume, alertVolume, timbre, keepAwake, muted }) {
+    if (muted !== undefined) this.muted = !!muted;
     if (volume !== undefined) this.volume = Math.max(0, Math.min(1, volume));
     if (clickVolume !== undefined) this.clickLevel = Math.max(0, Math.min(1, clickVolume));
     if (alertVolume !== undefined) this.alertLevel = Math.max(0, Math.min(1, alertVolume));
     if (timbre !== undefined) this.timbre = timbre === "buzzer" ? "buzzer" : "soft";
     if (keepAwake !== undefined) this.keepAwake = !!keepAwake;
-    if (this.master) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.01);
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.01);
     this._updateKeeper();
   }
 

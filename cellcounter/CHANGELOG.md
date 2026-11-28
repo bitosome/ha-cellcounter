@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+- Header: Count and Results centred on the screen; Settings moved to the right next to Feedback
+  and Help.
+- Sound button is an on/off switch (Sound on / Muted; red Sound off until the browser allows
+  sound).
+- "Saved" appears only briefly after a save; Offline and Not saved stay visible.
+- WBC unit: quick choices, or build it from a power of ten (e.g. 6 → ×10⁶) and a volume
+  (L, mL, µL, mm³), or type your own; the unit can also be changed next to the WBC box in a result.
+- Cells & keys: Restore defaults (cell types, keys and undo keys back to the profile's preset).
+- Help rewritten as a complete plain-language guide (11 sections, English and Estonian).
+- Dropdowns: arrow drawn with proper spacing from the edge.
+
 ## 0.3.0
 
 - New minimal interface: Count · Results · Settings, with sound, save status, Feedback, Help and
