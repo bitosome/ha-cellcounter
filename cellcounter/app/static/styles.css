@@ -394,3 +394,5 @@ details.more .toolbar + .toolbar { margin-top: .5rem; }
 .unitbuild .exp { width: 4.6rem; }
 .chipbtn.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .unitpick { min-height: 2.3rem; font-weight: 600; }
+.testbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem; font-size: .9rem; }
+#overlay { z-index: 4; }

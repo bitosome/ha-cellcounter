@@ -18,8 +18,9 @@ choice is saved to their account. Estonian browsers start in Estonian.
    positions: they work the same with Num Lock on or off.
 3. If key clicks are on with a different tone per cell (Settings → Sound), choose each cell's
    **click tone** (▶ plays it).
-4. Click **Start key test** and press every key: the screen shows and the speakers play what each
-   key does, and nothing is counted. Esc stops the test.
+4. Click **Test keys** and press every key: the screen shows the cell type, each key plays its cell
+   type's own tone, and the name is spoken (switch "Say the cell name"). Nothing is counted. Esc
+   stops the test.
 
 **Counted as**: *Total* counts toward the limit; *Extra /100* is counted alongside and reported
 per 100 counted cells (e.g. smudge cells); *NRBC* is like extra and also gives the NRBC-corrected

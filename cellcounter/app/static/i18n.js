@@ -159,6 +159,8 @@ const ET = {
   "Finished results keep the unit they were counted with. You can also change the unit next to the WBC box in a result.":
     "Lõpetatud tulemused säilitavad ühiku, millega need loendati. Ühikut saab muuta ka tulemuses WBC lahtri kõrval.",
 
+  "Each key plays its cell type's own tone.": "Iga klahv esitab oma rakutüübi tooni.", "Say the cell name": "Ütle raku nimi",
+  "Used by Test keys, and by key clicks when \"Tone per cell\" is on.": "Kasutatakse klahvide testimisel ja klahviklikkides, kui „Igal rakul oma toon” on sees.",
   // help (0.4)
   "Contents": "Sisukord", "Everything about Cell Counter, step by step.": "Kõik rakuloendurist samm-sammult.",
   "What is Cell Counter?": "Mis on rakuloendur?",

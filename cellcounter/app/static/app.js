@@ -131,7 +131,13 @@ function applyTheme() {
 /** Play a sound from a click (unlocks audio first). */
 async function preview(fn) {
   await feedback.unlock();
+  if (state.settings.muted) toast(t("Sound is muted. Click Muted in the top bar to turn it on."));
   fn();
+}
+
+/** A cell type's own tone, played regardless of the key-click setting (Test keys, recording, ▶). */
+function cellTone(profile, cellId) {
+  feedback.tone(cellPitch(core.toneOf(profile, cellId)));
 }
 
 function cellClick(profile, cellId) {
@@ -441,8 +447,7 @@ function recordKey(e) {
   state.draft = profile;
   const saved = commitDraft();
   if (target.cell !== undefined) {
-    if (state.settings.keyTick !== "off") cellClick(state.draft, target.cell);
-    else feedback.play("tick");
+    cellTone(state.draft, target.cell);
   } else {
     feedback.play(state.draft.sounds.undo);
   }
@@ -468,8 +473,7 @@ function testKey(e) {
   let text;
   let kind;
   if (c) {
-    if (state.settings.keyTick !== "off") cellClick(p, c.id);
-    else feedback.play("tick");
+    cellTone(p, c.id);
     text = c.name;
     kind = "cell";
   } else if (p.undoKeys.includes(e.code)) {
@@ -481,6 +485,7 @@ function testKey(e) {
     text = t("Not assigned");
     kind = "none";
   }
+  if (state.settings.testSpeak !== false) feedback.speak(getLang(), text);
   state.testLog.unshift({ key: core.keyLabel(e.code), text, kind });
   state.testLog = state.testLog.slice(0, 6);
   for (const row of document.querySelectorAll("[data-cellrow]")) {
@@ -534,6 +539,9 @@ function updateOverlay() {
   const show = state.authed && state.view === "count" && (state.paused || state.audioLost || !state.armed);
   o.hidden = !show;
   if (!show) return;
+  // Start below the top bar, so Settings, Help and Feedback stay reachable before Start.
+  const bar = document.querySelector("header.top");
+  o.style.setProperty("top", `${bar ? bar.offsetHeight : 0}px`);
   const p = activeProfile();
   const go = (label) => h("button", { class: "primary big", onclick: () => { arm({ chime: true }); releaseFocus(); }, text: label });
   let card;
@@ -843,8 +851,7 @@ const ROLE_OPTIONS = [["total", "Total"], ["extra", "Extra /100"], ["nrbc", "NRB
 function renderCellsPanel() {
   ensureDraft();
   const d = state.draft;
-  const tones = state.settings.keyTick === "pitch";
-  const later = (fn, opts) => (e) => { fn(e); commitDraft(opts); };
+    const later = (fn, opts) => (e) => { fn(e); commitDraft(opts); };
   const now = (fn) => () => { fn(); commitDraft(); renderSettings(); };
   const fileInput = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: (e) => { if (e.target.files[0]) importProfiles(e.target.files[0]); e.target.value = ""; } });
   const presetSel = h("select", { "aria-label": t("Preset") }, core.presetProfiles(getLang()).map((p) => h("option", { value: p.id, text: p.name })));
@@ -900,12 +907,12 @@ function renderCellsPanel() {
     return [row, h("div", { class: "cellmore" },
       h("label", { class: "inline-field" }, h("span", { text: t("Own limit") }),
         h("input", { type: "number", class: "num-input", min: "1", placeholder: t("none"), value: c.limit ?? "", oninput: later((e) => { c.limit = e.target.value === "" ? null : Number(e.target.value); }) })),
-      tones ? h("label", { class: "inline-field" }, h("span", { text: t("Click tone") }),
-        h("select", { onchange: (e) => { c.tone = e.target.value === "" ? null : Number(e.target.value); commitDraft(); preview(() => cellClick(state.draft, c.id)); } },
+      h("label", { class: "inline-field", title: t("Used by Test keys, and by key clicks when \"Tone per cell\" is on.") }, h("span", { text: t("Tone") }),
+        h("select", { onchange: (e) => { c.tone = e.target.value === "" ? null : Number(e.target.value); commitDraft(); preview(() => cellTone(state.draft, c.id)); } },
           h("option", { value: "", selected: c.tone === null || c.tone === undefined, text: `${t("Auto")} (${toneName(i % TONE_COUNT)})` }),
           Array.from({ length: TONE_COUNT }, (_, n) => h("option", { value: String(n), selected: c.tone === n, text: toneName(n) }))),
-        h("button", { class: "icon", type: "button", "aria-label": t("Play"), onclick: () => preview(() => cellClick(state.draft, c.id)), text: "▶" }),
-        toneUse.get(core.toneOf(d, c.id)) > 1 ? h("span", { class: "warn", text: t("shared tone") }) : null) : null,
+        h("button", { class: "icon", type: "button", "aria-label": t("Play"), onclick: () => preview(() => cellTone(state.draft, c.id)), text: "▶" }),
+        toneUse.get(core.toneOf(d, c.id)) > 1 ? h("span", { class: "warn", text: t("shared tone") }) : null),
       h("span", { class: "spacer" }),
       h("button", { class: "ghost", disabled: i === 0, onclick: now(() => { [d.cells[i - 1], d.cells[i]] = [d.cells[i], d.cells[i - 1]]; }), text: t("↑ Up") }),
       h("button", { class: "ghost", disabled: i === d.cells.length - 1, onclick: now(() => { [d.cells[i + 1], d.cells[i]] = [d.cells[i], d.cells[i + 1]]; }), text: t("↓ Down") }),
@@ -927,6 +934,9 @@ function renderCellsPanel() {
       h("div", {}, h("h2", { text: t("Cells and keys") }),
         h("p", { class: "sec-desc", text: t("Click a key, then press the key to use. A key already in use swaps.") })),
       h("button", { class: state.testing ? "primary" : "ghost", onclick: () => (state.testing ? stopTest() : startTest()), text: state.testing ? t("Stop test") : t("Test keys") })),
+    state.testing ? h("div", { class: "testbar" },
+      h("span", { class: "muted", text: t("Each key plays its cell type's own tone.") }),
+      h("label", { class: "inline-field" }, toggle(state.settings.testSpeak !== false, (v) => { state.settings.testSpeak = v; saveSettings(); }, t("Say the cell name")), h("span", { text: t("Say the cell name") }))) : null,
     state.testing ? h("div", { id: "testlog", class: "testlog", "aria-live": "polite" }) : null,
     h("div", { class: "cellhead", "aria-hidden": "true" }, h("span", {}), h("span", { text: t("Cell type") }), h("span", { text: t("Short") }), h("span", { text: t("Key") }), h("span", { text: t("Counted as") }), h("span", {})),
     h("div", { class: "celllist" }, d.cells.map(cellRow)),

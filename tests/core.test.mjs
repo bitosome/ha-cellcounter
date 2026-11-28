@@ -164,7 +164,7 @@ test("tones: chosen or by position, all distinct and named", async () => {
   assert.equal(core.toneOf(core.normalizeProfile(p), "band"), 9);
   assert.equal(TONE_COUNT, core.TONE_MAX + 1);
   assert.equal(new Set(Array.from({ length: TONE_COUNT }, (_, i) => toneName(i))).size, TONE_COUNT);
-  assert.equal(toneName(0), "G4");
+  assert.equal(toneName(0), "C5");
 });
 
 test("count sounds: every N, only at N, and priorities", () => {

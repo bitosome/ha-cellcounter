@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+- Test keys (Settings → Cells & keys) always plays each cell type's own tone, also when key clicks
+  are off, and says the cell name (switch "Say the cell name").
+- Tone previews (▶) are clearly audible: a longer note at the alert volume; cell tones start at
+  C5 instead of G4, which small speakers reproduce better. A ▶ pressed while muted says so.
+- The "Ready to count" panel no longer covers the top bar, so Settings, Help and Feedback work
+  before Start.
+
 ## 0.4.0
 
 - Header: Count and Results centred on the screen; Settings moved to the right next to Feedback

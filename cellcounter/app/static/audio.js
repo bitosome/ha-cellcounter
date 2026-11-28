@@ -42,16 +42,17 @@ const PENTA = [0, 2, 4, 7, 9];
 const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 export const TONE_COUNT = 15;
 
+// From C5 (523 Hz) up: laptop speakers reproduce this range well; lower notes can be nearly inaudible.
 export function cellPitch(index) {
   const i = ((index % TONE_COUNT) + TONE_COUNT) % TONE_COUNT;
   const semis = PENTA[i % PENTA.length] + 12 * Math.floor(i / PENTA.length);
-  return Math.round(392 * 2 ** (semis / 12) * 100) / 100; // from G4 upwards
+  return Math.round(523.25 * 2 ** (semis / 12) * 100) / 100;
 }
 
 export function toneName(index) {
   const i = ((index % TONE_COUNT) + TONE_COUNT) % TONE_COUNT;
-  const semis = 7 + PENTA[i % PENTA.length] + 12 * Math.floor(i / PENTA.length); // 0 = C4
-  return `${NOTE_NAMES[semis % 12]}${4 + Math.floor(semis / 12)}`;
+  const semis = PENTA[i % PENTA.length] + 12 * Math.floor(i / PENTA.length); // 0 = C5
+  return `${NOTE_NAMES[semis % 12]}${5 + Math.floor(semis / 12)}`;
 }
 
 export class Feedback {
@@ -166,7 +167,14 @@ export class Feedback {
   tick(freq) {
     if (!this.ctx) return;
     if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
-    this._note({ f: freq, at: 0, d: 0.04 }, this.ctx.currentTime + 0.002, this.clickLevel);
+    this._note({ f: freq, at: 0, d: 0.05 }, this.ctx.currentTime + 0.002, this.clickLevel);
+  }
+
+  /** A clearly audible note (previews, Test keys): longer than a key click, at the alert volume. */
+  tone(freq, duration = 0.2) {
+    if (!this.ctx) return;
+    if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
+    this._note({ f: freq, at: 0, d: duration }, this.ctx.currentTime + 0.003, this.alertLevel);
   }
 
   speak(lang, text) {
