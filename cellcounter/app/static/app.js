@@ -1,7 +1,7 @@
 // Cell Counter interface. Counting rules live in core.js, sounds in audio.js,
 // persistence in storage.js. All user text is inserted as text nodes, never HTML.
 import * as core from "./core.js";
-import { Feedback, SOUND_LABELS, cellPitch } from "./audio.js";
+import { Feedback, SOUND_LABELS, TONE_COUNT, cellPitch, toneName } from "./audio.js";
 import * as store from "./storage.js";
 
 const feedback = new Feedback();
@@ -13,14 +13,17 @@ const state = {
   session: null,
   view: "count",
   armed: false,
-  paused: false,
+  paused: false,       // window lost focus during a count
+  audioLost: false,    // the audio output stopped during a count
   lastKeyAt: Object.create(null),
   lastCell: null,
-  draft: null,
+  draft: null,         // working copy of the active profile in Settings
   editId: null,
   editErrors: [],
-  capture: null,
-  captureId: null,
+  capture: null,       // { cell: id } or { undo: index } while recording a key
+  testing: false,      // key test mode in Settings
+  testLog: [],
+  tourTimers: [],
   historyView: null,
   wakeLock: null,
 };
@@ -59,6 +62,12 @@ function inProgress() {
 
 function saveSettings() {
   store.saveSettings(state.settings);
+  applyAudioSettings();
+}
+
+function applyAudioSettings() {
+  const s = state.settings;
+  feedback.configure({ volume: s.volume, clickVolume: s.clickVolume, alertVolume: s.alertVolume, timbre: s.timbre, keepAwake: s.keepAwake });
 }
 
 function announce(text) {
@@ -72,7 +81,7 @@ function toast(text) {
   t.textContent = text;
   t.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { t.hidden = true; }, 2600);
+  toast.timer = setTimeout(() => { t.hidden = true; }, 3200);
 }
 
 function download(name, type, content) {
@@ -107,6 +116,42 @@ function applyTheme() {
   document.documentElement.dataset.theme = state.settings.theme;
 }
 
+/** Play a sound from a click (unlocks audio first). */
+async function preview(fn) {
+  await feedback.unlock();
+  fn();
+}
+
+function cellClick(profile, cellId) {
+  const mode = state.settings.keyTick;
+  if (mode === "off") return;
+  feedback.tick(mode === "pitch" ? cellPitch(core.toneOf(profile, cellId)) : 1200);
+}
+
+// ---------------------------------------------------------------- sound status
+
+function updateSoundStatus(st = feedback.state) {
+  const b = $("sound");
+  if (!b) return;
+  const on = st === "running";
+  b.className = `soundstate ${on ? "on" : "off"}`;
+  b.textContent = on ? "Sound on" : "Sound off — click to turn on";
+  b.title = on ? "Click to play the ready chime" : "Browsers start sound only after a click or key press";
+  if (!on && state.armed && inProgress() && state.view === "count" && st !== "off") {
+    state.audioLost = true;
+    feedback.unlock();
+    updateOverlay();
+  }
+}
+
+feedback.onstate = (st) => {
+  updateSoundStatus(st);
+  if (st === "running" && state.audioLost) {
+    state.audioLost = false;
+    updateOverlay();
+  }
+};
+
 // ---------------------------------------------------------------- session
 
 function ensureSession() {
@@ -118,22 +163,35 @@ function ensureSession() {
 }
 
 function newCount() {
-  const p = activeProfile();
-  state.session = core.newSession(p);
+  state.session = core.newSession(activeProfile());
   state.lastCell = null;
   store.saveSession(state.session);
   renderCount();
 }
 
-async function arm() {
+function setActiveProfile(id) {
+  if (id === state.settings.activeProfile) return true;
+  if (inProgress() && !confirm("Switching profile discards the current count. Continue?")) return false;
+  state.settings.activeProfile = id;
+  saveSettings();
+  state.session = null;
+  state.lastCell = null;
+  state.draft = null;
+  state.capture = null;
+  populateProfileSelect();
+  return true;
+}
+
+async function arm({ chime = false } = {}) {
   await feedback.unlock();
-  feedback.setVolume(state.settings.volume);
-  feedback.setTimbre(state.settings.timbre);
+  applyAudioSettings();
   if (!state.armed) {
     state.armed = true;
     requestWakeLock();
   }
+  if (chime) feedback.play("ready");
   state.paused = false;
+  state.audioLost = !feedback.ready && inProgress();
   updateOverlay();
 }
 
@@ -146,21 +204,18 @@ async function requestWakeLock() {
   } catch { /* not supported or refused; only keeps the screen on */ }
 }
 
-function historyEntryFromSession(profile, session) {
-  return {
-    id: uid(),
-    finishedAt: session.finishedAt,
-    finishedEarly: session.finishedEarly,
-    profile: clone(profile),
-    counts: { ...session.counts },
-    sampleId: session.sampleId || "",
-    wbc: session.wbc ?? null,
-  };
-}
-
 function recordFinished(profile) {
-  const entry = historyEntryFromSession(profile, state.session);
-  state.session = { ...state.session, entryId: entry.id };
+  const s = state.session;
+  const entry = {
+    id: uid(),
+    finishedAt: s.finishedAt,
+    finishedEarly: s.finishedEarly,
+    profile: clone(profile),
+    counts: { ...s.counts },
+    sampleId: s.sampleId || "",
+    wbc: s.wbc ?? null,
+  };
+  state.session = { ...s, entryId: entry.id };
   state.history.unshift(entry);
   store.saveHistory(state.history);
 }
@@ -178,15 +233,14 @@ function applyResult(result, profile) {
   const s = state.settings;
   const sounds = profile.sounds;
   const evs = result.events;
-  const loud = evs.some((e) => e.type !== "count");
+  const alert = evs.some((e) => e.type !== "count");
   for (const ev of evs) {
     const c = ev.cellId ? profile.cells.find((x) => x.id === ev.cellId) : null;
     switch (ev.type) {
       case "count":
         state.lastCell = ev.cellId;
-        if (!loud && s.keyTick !== "off") {
-          feedback.tick(s.keyTick === "pitch" ? cellPitch(profile.cells.indexOf(c)) : 1200);
-        }
+        // A milestone or completion sound replaces the click, so it is never masked.
+        if (!alert) cellClick(profile, ev.cellId);
         flashTile(ev.cellId);
         break;
       case "milestone":
@@ -241,7 +295,11 @@ const MODIFIER_CODES = /^(Shift|Control|Alt|Meta|CapsLock|NumLock|Fn|OS)/;
 
 function onKeyDown(e) {
   if (state.capture) {
-    captureKey(e);
+    recordKey(e);
+    return;
+  }
+  if (state.testing) {
+    testKey(e);
     return;
   }
   if (state.view !== "count") return;
@@ -271,24 +329,92 @@ function onKeyDown(e) {
   if (result) applyResult(result, p);
 }
 
-function captureKey(e) {
+/** Settings → Cells & keys → Record: the next key press becomes the mapping. */
+function recordKey(e) {
   e.preventDefault();
   e.stopPropagation();
   if (e.repeat || MODIFIER_CODES.test(e.code)) return;
-  const cap = state.capture;
+  const target = state.capture;
   state.capture = null;
-  state.captureId = null;
   if (e.code === "Escape") {
-    renderProfiles();
+    renderSettings();
     return;
   }
   if (core.RESERVED_KEYS.has(e.code)) {
-    toast(`${core.keyLabel(e.code)} is reserved; choose another key`);
-    renderProfiles();
+    feedback.play("buzz");
+    toast(`${core.keyLabel(e.code)} is reserved for using the page. Choose another key.`);
+    renderSettings();
     return;
   }
-  cap(e.code);
-  renderProfiles();
+  const { profile, moved } = core.assignKey(state.draft, target, e.code);
+  state.draft = profile;
+  const saved = commitDraft();
+  // Confirm with the sound this key will make while counting.
+  if (target.cell !== undefined) cellClick(state.draft, target.cell);
+  else feedback.play(state.draft.sounds.undo);
+  const name = target.cell !== undefined ? (state.draft.cells.find((c) => c.id === target.cell) || {}).name : "Undo";
+  let msg = `${core.keyLabel(e.code)} → ${name || "cell"}`;
+  if (moved) msg += `. ${moved.name} moved to ${moved.to ? core.keyLabel(moved.to) : "no key — record one"}`;
+  if (!saved) msg += ". Not saved yet: see the problems listed.";
+  toast(msg);
+  renderSettings();
+}
+
+/** Settings → Cells & keys → Test keys: shows and sounds each key, counts nothing. */
+function testKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || MODIFIER_CODES.test(e.code) || e.code === "Tab") return;
+  e.preventDefault();
+  if (e.code === "Escape") {
+    stopTest();
+    return;
+  }
+  if (e.repeat && state.settings.ignoreRepeat) return;
+  const p = state.draft || activeProfile();
+  const c = core.cellForKey(p, e.code);
+  let text;
+  let kind;
+  if (c) {
+    cellClick(p, c.id);
+    text = c.name;
+    kind = "cell";
+  } else if (p.undoKeys.includes(e.code)) {
+    feedback.play(p.sounds.undo);
+    text = "Undo last cell";
+    kind = "undo";
+  } else {
+    feedback.play(p.sounds.unmapped);
+    text = "Not assigned";
+    kind = "none";
+  }
+  state.testLog.unshift({ key: core.keyLabel(e.code), text, kind });
+  state.testLog = state.testLog.slice(0, 8);
+  for (const row of document.querySelectorAll("tr[data-cellrow]")) {
+    row.classList.toggle("tested", !!c && row.dataset.cellrow === c.id);
+  }
+  drawTestLog();
+}
+
+function startTest() {
+  state.capture = null;
+  state.testing = true;
+  state.testLog = [];
+  preview(() => feedback.play("ready"));
+  releaseFocus();
+  renderSettings();
+}
+
+function stopTest() {
+  state.testing = false;
+  for (const row of document.querySelectorAll("tr.tested")) row.classList.remove("tested");
+  renderSettings();
+}
+
+function drawTestLog() {
+  const box = $("testlog");
+  if (!box) return;
+  box.replaceChildren(...(state.testLog.length
+    ? state.testLog.map((t, i) => h("div", { class: `testrow ${t.kind} ${i === 0 ? "latest" : ""}` }, h("kbd", { text: t.key }), h("span", { text: t.text })))
+    : [h("div", { class: "hint", text: "Press any key. Nothing is counted." })]));
 }
 
 function onBlur() {
@@ -312,19 +438,25 @@ function onFocus() {
 function updateOverlay() {
   const o = $("overlay");
   const p = activeProfile();
-  const show = state.view === "count" && (state.paused || !state.armed);
+  const show = state.view === "count" && (state.paused || state.audioLost || !state.armed);
   o.hidden = !show;
   if (!show) return;
-  o.replaceChildren(
-    h("div", { class: "overlay-card" },
-      state.paused
-        ? [h("h2", { text: "Counting paused" }),
-          h("p", { text: "This window stopped receiving key presses (another window or field took focus). Keys pressed meanwhile were not counted." }),
-          h("button", { class: "primary big", onclick: () => { arm(); releaseFocus(); }, text: "Click to resume" })]
-        : [h("h2", { text: p.name }),
-          h("p", { text: "Click Start, or press any counting key, to turn on sound. Keep this window in front while you count." }),
-          h("button", { class: "primary big", onclick: () => { arm(); releaseFocus(); }, text: "Start" })]),
-  );
+  let card;
+  if (state.paused) {
+    card = [h("h2", { text: "Counting paused" }),
+      h("p", { text: "This window stopped receiving key presses (another window or field took focus). Keys pressed meanwhile were not counted." }),
+      h("button", { class: "primary big", onclick: () => { arm({ chime: true }); releaseFocus(); }, text: "Click to resume" })];
+  } else if (state.audioLost) {
+    card = [h("h2", { text: "Sound stopped" }),
+      h("p", { text: "The browser paused the audio output (for example after headphones were unplugged). Counts are kept." }),
+      h("button", { class: "primary big", onclick: () => { arm({ chime: true }); releaseFocus(); }, text: "Turn sound back on" })];
+  } else {
+    card = [h("h2", { text: p.name }),
+      h("p", { text: "Click Start to turn on sound; you will hear a short chime. Keep this window in front while you count." }),
+      h("button", { class: "primary big", onclick: () => { arm({ chime: true }); releaseFocus(); }, text: "Start" }),
+      h("p", { class: "hint", text: "Change keys and sounds in Settings → Cells & keys." })];
+  }
+  o.replaceChildren(h("div", { class: "overlay-card" }, card));
 }
 
 function flashTile(cellId, kind = "hit") {
@@ -345,7 +477,7 @@ function renderCount() {
 
   const sample = h("input", {
     id: "sample", class: "sample", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false",
-    placeholder: "Sample / slide ID (optional, no patient names)", value: s.sampleId || "",
+    placeholder: "Sample / slide ID (no patient names)", value: s.sampleId || "",
     oninput: (e) => { state.session.sampleId = e.target.value.slice(0, 40); store.saveSession(state.session); syncEntry(); },
   });
 
@@ -498,61 +630,62 @@ function renderResults(entry, live) {
   return wrap;
 }
 
-// ---------------------------------------------------------------- profiles view
+// ---------------------------------------------------------------- settings: shared pieces
 
-function soundSelect(value, onchange) {
-  return h("span", { class: "soundpick" },
-    h("select", { onchange: (e) => onchange(e.target.value) },
-      core.SOUND_IDS.map((id) => h("option", { value: id, selected: id === value, text: SOUND_LABELS[id] }))),
-    h("button", { class: "icon", title: "Play", "aria-label": "Play sound", onclick: async (e) => { await feedback.unlock(); feedback.setVolume(state.settings.volume); feedback.setTimbre(state.settings.timbre); feedback.play(e.currentTarget.previousSibling.value); }, text: "▶" }));
+function ensureDraft() {
+  const p = activeProfile();
+  if (!state.draft || state.editId !== p.id) {
+    state.editId = p.id;
+    state.draft = clone(p);
+    state.editErrors = core.validateProfile(p);
+  }
 }
 
-function keyButton(code, capId, onset) {
-  const capturing = !!state.capture && state.captureId === capId;
-  return h("button", {
-    class: `keycap ${capturing ? "capturing" : ""}`,
-    onclick: () => {
-      state.capture = onset;
-      state.captureId = capId;
-      renderProfiles();
-    },
-    title: "Click, then press the key to assign",
-    text: capturing ? "Press a key…" : core.keyLabel(code),
-  });
+/** Validate the working copy and save it when valid. Changes take effect at once. */
+function commitDraft({ names = false } = {}) {
+  const norm = core.normalizeProfile(state.draft);
+  norm.id = state.editId;
+  const errs = core.validateProfile(norm);
+  state.editErrors = errs;
+  drawEditStatus();
+  if (errs.length) return false;
+  const i = state.profiles.findIndex((p) => p.id === state.editId);
+  if (i >= 0) state.profiles[i] = norm;
+  store.saveProfiles(state.profiles);
+  if (names) populateProfileSelect();
+  return true;
 }
 
-function startEdit(id) {
-  const p = state.profiles.find((x) => x.id === id) || activeProfile();
-  state.editId = p.id;
-  state.draft = clone(p);
-  state.editErrors = [];
+function drawEditStatus() {
+  const box = $("editstatus");
+  if (!box) return;
+  const errs = state.editErrors;
+  box.className = errs.length ? "editstatus bad" : "editstatus ok";
+  box.replaceChildren(errs.length
+    ? h("div", {}, h("strong", { text: "Not saved until fixed:" }), h("ul", {}, errs.map((e) => h("li", { text: e }))))
+    : h("span", { text: "✓ All changes saved — they apply to counting immediately." }));
 }
 
 function uniqueId(base) {
-  let id = base.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 32) || "profile";
+  const b = String(base).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 28) || "profile";
+  let id = b;
   let i = 2;
-  while (state.profiles.some((p) => p.id === id)) id = `${base.slice(0, 28)}_${i++}`;
+  while (state.profiles.some((p) => p.id === id)) id = `${b}_${i++}`;
   return id;
 }
 
-function saveDraft() {
-  const norm = core.normalizeProfile(state.draft);
-  const errors = core.validateProfile(norm);
-  state.editErrors = errors;
-  if (errors.length) {
-    renderProfiles();
-    toast("Not saved: fix the problems listed");
-    return;
-  }
-  const i = state.profiles.findIndex((p) => p.id === state.editId);
-  if (i >= 0) state.profiles[i] = norm;
-  else state.profiles.push(norm);
-  state.editId = norm.id;
-  state.draft = clone(norm);
+function addProfile(p) {
+  state.profiles.push(p);
   store.saveProfiles(state.profiles);
-  populateProfileSelect();
-  toast("Profile saved");
-  renderProfiles();
+  if (!setActiveProfile(p.id)) populateProfileSelect();
+  renderSettings();
+}
+
+function soundSelect(value, onchange) {
+  const sel = h("select", { onchange: (e) => { onchange(e.target.value); preview(() => feedback.play(e.target.value)); } },
+    core.SOUND_IDS.map((id) => h("option", { value: id, selected: id === value, text: SOUND_LABELS[id] })));
+  return h("span", { class: "soundpick" }, sel,
+    h("button", { class: "icon", title: "Play", "aria-label": "Play sound", onclick: () => preview(() => feedback.play(sel.value)), text: "▶" }));
 }
 
 function importProfiles(file) {
@@ -572,141 +705,309 @@ function importProfiles(file) {
     }
     store.saveProfiles(state.profiles);
     populateProfileSelect();
-    toast(`Imported ${ok} profile${ok === 1 ? "" : "s"}${bad.length ? `, skipped ${bad.length}` : ""}`);
-    if (bad.length) state.editErrors = bad;
-    renderProfiles();
+    toast(`Imported ${ok} profile${ok === 1 ? "" : "s"}${bad.length ? `; skipped ${bad.join("; ")}` : ""}. Choose it at the top.`);
+    renderSettings();
   };
   reader.readAsText(file);
 }
 
-function renderProfiles() {
-  const root = $("view-profiles");
-  if (!state.draft) startEdit(activeProfile().id);
+// ---------------------------------------------------------------- settings: cells & keys
+
+function recordButton(code, target) {
+  const t = state.capture;
+  const capturing = !!t && t.cell === target.cell && t.undo === target.undo;
+  return h("button", {
+    class: `record ${capturing ? "capturing" : ""} ${code ? "" : "missing"}`,
+    "aria-label": capturing ? "Press the key to assign, Esc to cancel" : `Record key (now ${core.keyLabel(code)})`,
+    onclick: () => {
+      state.testing = false;
+      state.capture = capturing ? null : target;
+      preview(() => {});
+      renderSettings();
+    },
+  },
+  h("span", { class: "rec-dot", "aria-hidden": "true" }),
+  h("span", { text: capturing ? "Press a key… (Esc cancels)" : (code ? core.keyLabel(code) : "Record") }));
+}
+
+function renderCellsTab() {
+  ensureDraft();
   const d = state.draft;
-  const rerender = () => renderProfiles();
-  const dirty = JSON.stringify(core.normalizeProfile(d)) !== JSON.stringify(state.profiles.find((p) => p.id === state.editId) || {});
+  const tones = state.settings.keyTick === "pitch";
+  const change = (fn, opts) => (e) => { fn(e); commitDraft(opts); };
+  const structural = (fn) => () => { fn(); commitDraft(); renderSettings(); };
+  const num = (value, set, attrs = {}) => h("input", { type: "number", value: value ?? "", ...attrs, oninput: change((e) => set(e.target.value === "" ? null : Number(e.target.value))) });
+  const field = (label, input, hint) => h("label", { class: "field" }, h("span", { class: "lbl", text: label }), input, hint && h("span", { class: "hint", text: hint }));
 
   const fileInput = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: (e) => { if (e.target.files[0]) importProfiles(e.target.files[0]); e.target.value = ""; } });
   const presetSel = h("select", { "aria-label": "Preset" }, core.presetProfiles().map((p) => h("option", { value: p.id, text: p.name })));
 
-  const list = h("aside", { class: "plist" },
-    h("h2", { text: "Profiles" }),
-    h("ul", {}, state.profiles.map((p) => h("li", {},
+  const manage = h("div", { class: "card manage" },
+    h("div", { class: "row wrap" },
+      h("span", { class: "lbl", text: "Profile:" }),
+      h("select", { class: "bold", onchange: (e) => { if (!setActiveProfile(e.target.value)) e.target.value = activeProfile().id; renderSettings(); } },
+        state.profiles.map((p) => h("option", { value: p.id, selected: p.id === d.id, text: p.name }))),
+      h("button", { onclick: () => { const p = { ...core.normalizeProfile(clone(d)), name: `Copy of ${d.name}`.slice(0, 80) }; p.id = uniqueId(`${d.id}_copy`); addProfile(p); toast("Copy created and selected"); }, text: "Duplicate" }),
       h("button", {
-        class: `plink ${p.id === state.editId ? "current" : ""}`,
+        class: "danger", disabled: state.profiles.length < 2,
         onclick: () => {
-          if (dirty && !confirm("Discard unsaved changes to this profile?")) return;
-          startEdit(p.id);
-          rerender();
-        },
-      }, p.name, p.id === state.settings.activeProfile ? h("span", { class: "badge", text: "in use" }) : "")))),
-    h("div", { class: "stack" },
-      h("label", { class: "lbl", text: "Add from preset" }),
-      h("div", { class: "row" }, presetSel, h("button", {
-        onclick: () => {
-          const src = core.presetProfiles().find((p) => p.id === presetSel.value);
-          const p = { ...clone(src), id: uniqueId(src.id) };
-          state.profiles.push(p);
+          if (!confirm(`Delete the profile "${d.name}"? Saved results keep their own copy.`)) return;
+          if (inProgress() && !confirm("This discards the current count. Continue?")) return;
+          state.profiles = state.profiles.filter((p) => p.id !== state.editId);
           store.saveProfiles(state.profiles);
+          state.settings.activeProfile = state.profiles[0].id;
+          saveSettings();
+          state.session = null;
+          state.draft = null;
           populateProfileSelect();
-          startEdit(p.id);
-          rerender();
+          renderSettings();
         },
-        text: "Add",
-      })),
-      h("button", { onclick: () => fileInput.click(), text: "Import JSON…" }),
-      h("button", { onclick: () => download("cellcounter-profiles.json", "application/json", JSON.stringify({ app: "cellcounter", version: core.SCHEMA_VERSION, profiles: state.profiles }, null, 2)), text: "Export all profiles" }),
-      fileInput));
+        text: "Delete",
+      }),
+      h("span", { class: "spacer" }),
+      h("span", { class: "lbl", text: "New from preset:" }),
+      presetSel,
+      h("button", { onclick: () => { const src = core.presetProfiles().find((p) => p.id === presetSel.value); addProfile({ ...clone(src), id: uniqueId(src.id) }); }, text: "Add preset" }),
+      h("button", { onclick: () => fileInput.click(), text: "Import…" }),
+      h("button", { onclick: () => download(`${d.id}.cellprofile.json`, "application/json", JSON.stringify({ app: "cellcounter", version: core.SCHEMA_VERSION, profiles: [core.normalizeProfile(d)] }, null, 2)), text: "Export" }),
+      h("button", { onclick: () => download("cellcounter-profiles.json", "application/json", JSON.stringify({ app: "cellcounter", version: core.SCHEMA_VERSION, profiles: state.profiles }, null, 2)), text: "Export all" }),
+      fileInput),
+    h("div", { class: "fields" },
+      field("Profile name", h("input", { type: "text", value: d.name, maxlength: "80", oninput: change((e) => { d.name = e.target.value; }, { names: true }) })),
+      field("Total limit", num(d.limit, (v) => { d.limit = v; }, { min: "1", max: String(core.MAX_LIMIT), placeholder: "no limit" }), "Counting stops here; only cells \"in total\" count."),
+      field("Warn when this many are left", num(d.warnBefore, (v) => { d.warnBefore = v || 0; }, { min: "0", placeholder: "0 = off" }), "Plays the warning sound once.")));
 
-  const field = (label, input, hint) => h("label", { class: "field" }, h("span", { class: "lbl", text: label }), input, hint && h("span", { class: "hint", text: hint }));
-  const num = (value, set, attrs = {}) => h("input", { type: "number", value: value ?? "", ...attrs, oninput: (e) => set(e.target.value === "" ? null : Number(e.target.value)) });
+  const toneSelect = (c, i) => {
+    const sel = h("select", {
+      "aria-label": "Click tone", disabled: !tones,
+      onchange: (e) => { c.tone = e.target.value === "" ? null : Number(e.target.value); commitDraft(); preview(() => cellClick(state.draft, c.id)); },
+    },
+    h("option", { value: "", selected: c.tone === null || c.tone === undefined, text: `Auto (${toneName(i % TONE_COUNT)})` }),
+    Array.from({ length: TONE_COUNT }, (_, t) => h("option", { value: String(t), selected: c.tone === t, text: `${t + 1} · ${toneName(t)}` })));
+    return h("span", { class: "soundpick" }, sel,
+      h("button", { class: "icon", "aria-label": "Play this cell's click", title: "Play", onclick: () => preview(() => cellClick(state.draft, c.id)), text: "▶" }));
+  };
+
+  // Several cells on the same tone are allowed but make keys harder to tell apart.
+  const toneUse = new Map();
+  d.cells.forEach((c) => { const t = core.toneOf(d, c.id); toneUse.set(t, (toneUse.get(t) || 0) + 1); });
 
   const cellsTable = h("table", { class: "celltable" },
     h("thead", {}, h("tr", {},
-      ["Colour", "Name", "Short", "Key", "In total", "NRBC", "Own limit", ""].map((t) => h("th", { text: t })))),
-    h("tbody", {}, d.cells.map((c, i) => h("tr", {},
-      h("td", {}, h("input", { type: "color", value: c.color || core.defaultColor(i), "aria-label": "Colour", oninput: (e) => { c.color = e.target.value; } })),
-      h("td", {}, h("input", { type: "text", value: c.name, maxlength: "60", "aria-label": "Name", oninput: (e) => { c.name = e.target.value; } })),
-      h("td", {}, h("input", { type: "text", class: "short", value: c.abbr, maxlength: "10", "aria-label": "Short name", oninput: (e) => { c.abbr = e.target.value; } })),
-      h("td", {}, keyButton(c.key, `cell:${i}`, (code) => { c.key = code; })),
-      h("td", { class: "center" }, h("input", { type: "checkbox", checked: c.inTotal, "aria-label": "Counts toward total", onchange: (e) => { c.inTotal = e.target.checked; if (c.inTotal) c.nrbc = false; rerender(); } })),
-      h("td", { class: "center" }, h("input", { type: "checkbox", checked: c.nrbc, "aria-label": "Nucleated RBC", onchange: (e) => { c.nrbc = e.target.checked; if (c.nrbc) c.inTotal = false; rerender(); } })),
+      ["", "Cell type", "Short", "Key", tones ? "Click tone" : "Click tone (off)", "In total", "NRBC", "Own limit", ""].map((t) => h("th", { text: t })))),
+    h("tbody", {}, d.cells.map((c, i) => h("tr", { "data-cellrow": c.id, class: !c.key ? "nokey" : "" },
+      h("td", {}, h("input", { type: "color", value: c.color || core.defaultColor(i), "aria-label": "Colour", oninput: change((e) => { c.color = e.target.value; }) })),
+      h("td", {}, h("input", { type: "text", value: c.name, maxlength: "60", placeholder: "e.g. Neutrophil", "aria-label": "Cell type name", oninput: change((e) => { c.name = e.target.value; }) })),
+      h("td", {}, h("input", { type: "text", class: "short", value: c.abbr, maxlength: "10", "aria-label": "Short name", oninput: change((e) => { c.abbr = e.target.value; }) })),
+      h("td", {}, recordButton(c.key, { cell: c.id })),
+      h("td", {}, toneSelect(c, i), tones && toneUse.get(core.toneOf(d, c.id)) > 1 ? h("span", { class: "warn-dot", title: "Another cell uses the same tone", text: "same tone" }) : null),
+      h("td", { class: "center" }, h("input", { type: "checkbox", checked: c.inTotal, "aria-label": "Counts toward total", onchange: structural(() => { c.inTotal = !c.inTotal; if (c.inTotal) c.nrbc = false; }) })),
+      h("td", { class: "center" }, h("input", { type: "checkbox", checked: c.nrbc, "aria-label": "Nucleated RBC", onchange: structural(() => { c.nrbc = !c.nrbc; if (c.nrbc) c.inTotal = false; }) })),
       h("td", {}, num(c.limit, (v) => { c.limit = v; }, { min: "1", class: "short", placeholder: "none", "aria-label": "Own limit" })),
       h("td", { class: "rowtools" },
-        h("button", { class: "icon", title: "Move up", "aria-label": "Move up", disabled: i === 0, onclick: () => { [d.cells[i - 1], d.cells[i]] = [d.cells[i], d.cells[i - 1]]; rerender(); }, text: "↑" }),
-        h("button", { class: "icon", title: "Move down", "aria-label": "Move down", disabled: i === d.cells.length - 1, onclick: () => { [d.cells[i + 1], d.cells[i]] = [d.cells[i], d.cells[i + 1]]; rerender(); }, text: "↓" }),
-        h("button", { class: "icon danger", title: "Remove", "aria-label": "Remove", onclick: () => { d.cells.splice(i, 1); rerender(); }, text: "✕" }))))));
+        h("button", { class: "icon", title: "Move up", "aria-label": "Move up", disabled: i === 0, onclick: structural(() => { [d.cells[i - 1], d.cells[i]] = [d.cells[i], d.cells[i - 1]]; }), text: "↑" }),
+        h("button", { class: "icon", title: "Move down", "aria-label": "Move down", disabled: i === d.cells.length - 1, onclick: structural(() => { [d.cells[i + 1], d.cells[i]] = [d.cells[i], d.cells[i + 1]]; }), text: "↓" }),
+        h("button", { class: "icon danger", title: "Remove", "aria-label": "Remove", onclick: structural(() => { if (confirm(`Remove ${c.name || "this cell type"}?`)) d.cells.splice(i, 1); }), text: "✕" }))))));
 
-  const milestones = h("div", { class: "stack" },
-    d.milestones.map((m, i) => h("div", { class: "row" },
-      h("span", { text: "Every" }),
-      num(m.every, (v) => { m.every = v; }, { min: "2", class: "short", "aria-label": "Interval" }),
-      h("span", { text: "cells:" }),
-      soundSelect(m.sound, (v) => { m.sound = v; }),
-      h("button", { class: "icon danger", "aria-label": "Remove milestone", onclick: () => { d.milestones.splice(i, 1); rerender(); }, text: "✕" }))),
-    h("div", {}, h("button", { onclick: () => { d.milestones.push({ every: 10, sound: "blip" }); rerender(); }, text: "Add milestone" })));
+  const addCell = () => {
+    const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    d.cells.push({ id, name: "", abbr: "", key: "", inTotal: true, nrbc: false, limit: null, color: core.defaultColor(d.cells.length), tone: null });
+    commitDraft();
+    state.capture = { cell: id };
+    state.testing = false;
+    renderSettings();
+    const inputs = document.querySelectorAll(`tr[data-cellrow="${CSS.escape(id)}"] input[type="text"]`);
+    toast("New cell type: press its key now, then type its name");
+    if (inputs[0]) inputs[0].scrollIntoView({ block: "center" });
+  };
 
+  const undoKeys = h("div", { class: "row wrap" },
+    d.undoKeys.map((k, i) => h("span", { class: "row tight" },
+      recordButton(k, { undo: i }),
+      h("button", { class: "icon danger", "aria-label": "Remove undo key", disabled: d.undoKeys.length < 2, onclick: structural(() => { d.undoKeys.splice(i, 1); }), text: "✕" }))),
+    d.undoKeys.length < 4 && h("button", { onclick: () => { d.undoKeys.push(""); state.capture = { undo: d.undoKeys.length - 1 }; state.testing = false; renderSettings(); }, text: "Add undo key" }));
+
+  const test = h("section", { class: `card testbox ${state.testing ? "active" : ""}`, "aria-live": "polite" },
+    h("div", { class: "row wrap" },
+      h("h3", { text: "Test keys" }),
+      h("span", { class: "hint", text: state.testing ? "Testing: press keys to hear and see what they do. Esc or the button stops." : "Check every key by sound before counting. Nothing is counted." }),
+      h("span", { class: "spacer" }),
+      h("button", { class: state.testing ? "" : "primary", onclick: () => (state.testing ? stopTest() : startTest()), text: state.testing ? "Stop test" : "Start key test" })),
+    state.testing ? h("div", { id: "testlog", class: "testlog" }) : null);
+
+  const wrap = h("div", { class: "stack gap" },
+    manage,
+    h("div", { id: "editstatus" }),
+    test,
+    h("section", { class: "card" },
+      h("h3", { text: "Cell types and keys" }),
+      h("p", { class: "hint", text: "To map a key: click Record in the cell's row, then press the key. If another cell had that key, the two swap. Keys are physical positions, so they work the same with Num Lock on or off. Each cell's click tone lets you hear which key you pressed." }),
+      h("div", { class: "scrollx" }, cellsTable),
+      h("div", { class: "row" }, h("button", { onclick: addCell, text: "+ Add cell type" }))),
+    h("section", { class: "card" },
+      h("h3", { text: "Undo keys" }),
+      h("p", { class: "hint", text: "Removes the last counted cell (it is spoken if \"Say which cell an undo removed\" is on in Sound)." }),
+      undoKeys));
+  return wrap;
+}
+
+// ---------------------------------------------------------------- settings: sound
+
+function stopTour() {
+  state.tourTimers.forEach(clearTimeout);
+  state.tourTimers = [];
+  const box = $("tour");
+  if (box) box.textContent = "";
+}
+
+async function soundTour() {
+  stopTour();
+  await feedback.unlock();
+  const p = state.draft || activeProfile();
+  const steps = [];
+  const cells = p.cells.slice(0, 4);
+  steps.push([`Key clicks: ${cells.map((c) => c.abbr).join(", ")}`, () => cells.forEach((c, i) => state.tourTimers.push(setTimeout(() => cellClick(p, c.id), i * 280)))]);
+  [...p.milestones].sort((a, b) => a.every - b.every).forEach((m) => steps.push([`Every ${m.every} cells`, () => feedback.play(m.sound)]));
+  if (p.warnBefore) steps.push([`${p.warnBefore} cells left`, () => feedback.play(p.sounds.warning)]);
+  steps.push([`Count complete${p.limit ? ` (${p.limit})` : ""}`, () => feedback.play(p.sounds.complete)]);
+  steps.push(["Undo", () => feedback.play(p.sounds.undo)]);
+  steps.push(["Key refused after the end", () => feedback.play(p.sounds.rejected)]);
+  steps.push(["A cell reached its own limit", () => feedback.play(p.sounds.cellLimit)]);
+  steps.push(["Key with no cell assigned", () => feedback.play(p.sounds.unmapped)]);
+  steps.push(["Window lost focus (alarm)", () => feedback.play("alarm")]);
+  let at = 0;
+  steps.forEach(([label, fn], i) => {
+    state.tourTimers.push(setTimeout(() => {
+      const box = $("tour");
+      if (box) box.textContent = `${i + 1}/${steps.length} · ${label}`;
+      if (state.settings.voiceMilestones) feedback.speak(label);
+      fn();
+    }, at));
+    at += 1700;
+  });
+  state.tourTimers.push(setTimeout(() => { const box = $("tour"); if (box) box.textContent = "Tour finished."; }, at));
+}
+
+function renderSoundTab() {
+  ensureDraft();
+  const s = state.settings;
+  const d = state.draft;
+  const set = (k, v) => { s[k] = v; saveSettings(); };
+  const check = (k, label, hint) => h("label", { class: "check" },
+    h("input", { type: "checkbox", checked: !!s[k], onchange: (e) => set(k, e.target.checked) }),
+    h("span", {}, label, hint && h("span", { class: "hint block", text: hint })));
+  const radio = (k, value, label, hint) => h("label", { class: "check" },
+    h("input", { type: "radio", name: k, value, checked: s[k] === value, onchange: () => { set(k, value); preview(() => (k === "timbre" ? feedback.play("triple") : cellClick(d, d.cells[0].id))); renderSettings(); } }),
+    h("span", {}, label, hint && h("span", { class: "hint block", text: hint })));
+  const slider = (k, label, onTest) => {
+    const lbl = h("span", { class: "lbl", text: `${label} ${Math.round(s[k] * 100)} %` });
+    return h("label", { class: "field" }, lbl,
+      h("input", { type: "range", min: "0", max: "1", step: "0.05", value: s[k], oninput: (e) => { set(k, Number(e.target.value)); lbl.textContent = `${label} ${Math.round(s[k] * 100)} %`; }, onchange: () => preview(onTest) }));
+  };
   const eventSounds = [
     ["complete", "Count complete"], ["warning", "Warning before the end"], ["undo", "Undo"],
     ["rejected", "Key refused (count finished or cell at its limit)"], ["cellLimit", "A cell reaches its own limit"],
     ["unmapped", "Key with no cell pressed"],
   ];
 
-  const editor = h("section", { class: "editor" },
-    h("div", { class: "editor-head" },
-      h("h2", { text: d.name || "Untitled profile" }),
+  return h("div", { class: "settings" },
+    h("section", { class: "card" },
+      h("h2", { text: "Learn and check the sounds" }),
+      h("p", { class: "hint", text: "Plays every sound of this profile in order, with its name on screen. Do this with the headphones you count with." }),
       h("div", { class: "row" },
-        h("button", { class: "primary", onclick: saveDraft, text: dirty ? "Save changes" : "Save" }),
-        dirty && h("button", { onclick: () => { startEdit(state.editId); rerender(); }, text: "Revert" }),
-        h("button", {
-          onclick: () => {
-            const p = { ...core.normalizeProfile(clone(d)), id: uniqueId(`${d.id}_copy`), name: `Copy of ${d.name}`.slice(0, 80) };
-            state.profiles.push(p);
-            store.saveProfiles(state.profiles);
-            populateProfileSelect();
-            startEdit(p.id);
-            rerender();
-          },
-          text: "Duplicate",
-        }),
-        h("button", { onclick: () => download(`${d.id}.cellprofile.json`, "application/json", JSON.stringify({ app: "cellcounter", version: core.SCHEMA_VERSION, profiles: [core.normalizeProfile(d)] }, null, 2)), text: "Export" }),
-        h("button", {
-          class: "danger", disabled: state.profiles.length < 2,
-          onclick: () => {
-            if (!confirm(`Delete the profile "${d.name}"? Saved results keep their own copy.`)) return;
-            state.profiles = state.profiles.filter((p) => p.id !== state.editId);
-            if (state.settings.activeProfile === state.editId) { state.settings.activeProfile = state.profiles[0].id; saveSettings(); state.session = null; }
-            store.saveProfiles(state.profiles);
-            populateProfileSelect();
-            startEdit(state.profiles[0].id);
-            rerender();
-          },
-          text: "Delete",
-        }))),
-    state.editErrors.length ? h("ul", { class: "errors", role: "alert" }, state.editErrors.map((e) => h("li", { text: e }))) : null,
-    h("div", { class: "fields" },
-      field("Name", h("input", { type: "text", value: d.name, maxlength: "80", oninput: (e) => { d.name = e.target.value; } })),
-      field("Total limit", num(d.limit, (v) => { d.limit = v; }, { min: "1", max: String(core.MAX_LIMIT), placeholder: "no limit" }), "Counting stops here. Only cells marked \"In total\" count."),
-      field("Warn when this many are left", num(d.warnBefore, (v) => { d.warnBefore = v || 0; }, { min: "0", placeholder: "0 = off" }), "Plays the warning sound once, e.g. 10 before the end.")),
-    h("h3", { text: "Cell types and keys" }),
-    h("p", { class: "hint", text: "Click a key, then press the key on your keyboard. Keys are physical positions, so they work the same with Num Lock on or off. Cells not in the total (NRBC, smudge cells) are reported per 100 counted cells." }),
-    h("div", { class: "scrollx" }, cellsTable),
-    h("div", { class: "row" },
-      h("button", { onclick: () => { d.cells.push({ id: `cell${Date.now().toString(36)}`, name: "", abbr: "", key: "", inTotal: true, nrbc: false, limit: null, color: core.defaultColor(d.cells.length) }); rerender(); }, text: "Add cell type" })),
-    h("h3", { text: "Undo keys" }),
-    h("div", { class: "row" },
-      d.undoKeys.map((k, i) => h("span", { class: "row tight" },
-        keyButton(k, `undo:${i}`, (code) => { d.undoKeys[i] = code; }),
-        h("button", { class: "icon danger", "aria-label": "Remove undo key", onclick: () => { d.undoKeys.splice(i, 1); rerender(); }, text: "✕" }))),
-      d.undoKeys.length < 4 && h("button", { onclick: () => { d.undoKeys.push(""); rerender(); }, text: "Add undo key" })),
-    h("h3", { text: "Milestone sounds" }),
-    h("p", { class: "hint", text: "When several match (50 and 100 at 100), the larger interval's sound plays. The last cell plays the completion sound instead." }),
-    milestones,
-    h("h3", { text: "Event sounds" }),
-    h("div", { class: "stack" }, eventSounds.map(([k, label]) => h("div", { class: "row" },
-      h("span", { class: "evlabel", text: label }), soundSelect(d.sounds[k], (v) => { d.sounds[k] = v; })))));
+        h("button", { class: "primary", onclick: soundTour, text: "▶ Play sound tour" }),
+        h("button", { onclick: stopTour, text: "Stop" })),
+      h("p", { id: "tour", class: "tour", "aria-live": "polite" }),
+      h("div", { class: "row wrap" }, h("span", { class: "lbl", text: "Single sounds:" }),
+        core.SOUND_IDS.filter((id) => id !== "none").concat("ready").map((id) => h("button", { class: "small", onclick: () => preview(() => feedback.play(id)), text: SOUND_LABELS[id] })))),
+    h("section", { class: "card" },
+      h("h2", { text: "Volume" }),
+      slider("volume", "Master", () => feedback.play("double")),
+      slider("clickVolume", "Key clicks", () => cellClick(d, d.cells[0].id)),
+      slider("alertVolume", "Milestones, end and alarms", () => feedback.play("triple")),
+      check("keepAwake", "Keep headphones awake", "Wireless and USB headsets switch off after a few seconds of silence and then cut off or delay the next clicks. This plays an inaudible signal to keep them on. Leave on unless you hear a faint hum.")),
+    h("section", { class: "card" },
+      h("h2", { text: "Tone" }),
+      h("fieldset", {}, h("legend", { text: "Sound character" }),
+        radio("timbre", "soft", "Soft tones (sine)", "Pleasant through headphones."),
+        radio("timbre", "buzzer", "Buzzer style (square wave)", "Sounds like a motherboard beeper. A web page cannot drive the PC's internal buzzer itself (browsers give no access to it, and most PCs today have none fitted), so this plays the buzzer sound through your speakers or headphones.")),
+      h("fieldset", {}, h("legend", { text: "Click on every key press" }),
+        radio("keyTick", "pitch", "Own tone per cell type (recommended)", "You hear which key you pressed. Choose tones in Cells & keys."),
+        radio("keyTick", "same", "Same click for every cell"),
+        radio("keyTick", "off", "No click (milestones only)")),
+      h("fieldset", {}, h("legend", { text: "Spoken announcements" }),
+        check("voiceUndo", "Say which cell an undo removed"),
+        check("voiceMilestones", "Say the total at each milestone"),
+        check("voiceComplete", "Say \"Count complete\" at the end"))),
+    h("section", { class: "card wide" },
+      h("h2", { text: `Milestones and event sounds — ${d.name}` }),
+      h("p", { class: "hint", text: "When several match (50 and 100 at 100) the larger interval's sound plays. The last cell plays the completion sound instead." }),
+      h("div", { class: "stack" },
+        d.milestones.map((m, i) => h("div", { class: "row" },
+          h("span", { text: "Every" }),
+          h("input", { type: "number", min: "2", class: "short", value: m.every ?? "", "aria-label": "Interval", oninput: (e) => { m.every = e.target.value === "" ? 0 : Number(e.target.value); commitDraft(); } }),
+          h("span", { text: "cells:" }),
+          soundSelect(m.sound, (v) => { m.sound = v; commitDraft(); }),
+          h("button", { class: "icon danger", "aria-label": "Remove milestone", onclick: () => { d.milestones.splice(i, 1); commitDraft(); renderSettings(); }, text: "✕" }))),
+        h("div", {}, h("button", { onclick: () => { d.milestones.push({ every: 10, sound: "blip" }); commitDraft(); renderSettings(); }, text: "Add milestone" }))),
+      h("h3", { text: "Event sounds" }),
+      h("div", { class: "evgrid" }, eventSounds.map(([k, label]) => h("div", { class: "row" },
+        h("span", { class: "evlabel", text: label }), soundSelect(d.sounds[k], (v) => { d.sounds[k] = v; commitDraft(); })))),
+      h("div", { id: "editstatus" })));
+}
 
-  root.replaceChildren(h("div", { class: "profiles" }, list, editor));
+// ---------------------------------------------------------------- settings: general
+
+function renderGeneralTab() {
+  const s = state.settings;
+  const set = (k, v) => { s[k] = v; saveSettings(); applyTheme(); };
+  const check = (k, label, hint) => h("label", { class: "check" },
+    h("input", { type: "checkbox", checked: !!s[k], onchange: (e) => set(k, e.target.checked) }),
+    h("span", {}, label, hint && h("span", { class: "hint block", text: hint })));
+  const radio = (k, value, label) => h("label", { class: "check" },
+    h("input", { type: "radio", name: k, value, checked: s[k] === value, onchange: () => set(k, value) }), h("span", { text: label }));
+  return h("div", { class: "settings" },
+    h("section", { class: "card" },
+      h("h2", { text: "Key behaviour" }),
+      check("ignoreRepeat", "A key held down counts only once", "Recommended."),
+      h("label", { class: "field" }, h("span", { class: "lbl", text: "Ignore a repeated press of the same key within (ms)" }),
+        h("input", { type: "number", min: "0", max: "500", step: "10", value: s.debounceMs, oninput: (e) => set("debounceMs", Math.max(0, Math.min(500, Number(e.target.value) || 0))) }),
+        h("span", { class: "hint", text: "0 = off. 40–80 ms helps with a worn keyboard that sometimes registers one press twice." })),
+      check("focusAlarm", "Alarm when the window stops receiving keys during a count", "For example when another program takes focus. Keys pressed then are not counted.")),
+    h("section", { class: "card" },
+      h("h2", { text: "Display" }),
+      h("fieldset", {}, h("legend", { text: "Theme" }),
+        radio("theme", "auto", "Follow the system"), radio("theme", "dark", "Dark (best next to a microscope)"), radio("theme", "light", "Light"))),
+    h("section", { class: "card" },
+      h("h2", { text: "Data in this browser" }),
+      h("p", { class: "hint", text: "Profiles, settings, the count in progress and saved results are stored only in this browser on this computer. The server stores nothing. Use Export in Cells & keys to copy profiles to another computer." }),
+      h("button", {
+        class: "danger",
+        onclick: () => {
+          if (!confirm("Delete all profiles, settings and saved results from this browser and restore the presets?")) return;
+          try { Object.keys(localStorage).filter((k) => k.startsWith("cellcounter.")).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+          location.reload();
+        },
+        text: "Reset everything",
+      })));
+}
+
+function renderSettings() {
+  const tab = state.settings.settingsTab || "cells";
+  if (tab !== "cells") { state.capture = null; state.testing = false; }
+  if (tab !== "sound") stopTour();
+  const tabs = [["cells", "Cells & keys"], ["sound", "Sound"], ["general", "General"]];
+  const bar = h("div", { class: "tabs", role: "tablist" }, tabs.map(([id, label]) => h("button", {
+    role: "tab", "aria-selected": String(id === tab), class: id === tab ? "current" : "",
+    onclick: () => { state.settings.settingsTab = id; saveSettings(); renderSettings(); },
+    text: label,
+  })));
+  const body = tab === "sound" ? renderSoundTab() : tab === "general" ? renderGeneralTab() : renderCellsTab();
+  $("view-settings").replaceChildren(bar, body);
+  drawEditStatus();
+  drawTestLog();
+  const cap = document.querySelector(".record.capturing");
+  if (cap) cap.focus();
 }
 
 // ---------------------------------------------------------------- history view
@@ -745,82 +1046,26 @@ function renderHistory() {
       : h("p", { class: "empty", text: "No finished counts yet." }));
 }
 
-// ---------------------------------------------------------------- settings view
-
-function renderSettings() {
-  const s = state.settings;
-  const root = $("view-settings");
-  const set = (k, v) => { s[k] = v; saveSettings(); feedback.setVolume(s.volume); feedback.setTimbre(s.timbre); applyTheme(); };
-  const check = (k, label, hint) => h("label", { class: "check" },
-    h("input", { type: "checkbox", checked: !!s[k], onchange: (e) => set(k, e.target.checked) }),
-    h("span", {}, label, hint && h("span", { class: "hint block", text: hint })));
-  const radio = (k, value, label, hint) => h("label", { class: "check" },
-    h("input", { type: "radio", name: k, value, checked: s[k] === value, onchange: () => set(k, value) }),
-    h("span", {}, label, hint && h("span", { class: "hint block", text: hint })));
-  const test = async (id) => { await feedback.unlock(); feedback.setVolume(s.volume); feedback.setTimbre(s.timbre); feedback.play(id); };
-
-  root.replaceChildren(h("div", { class: "settings" },
-    h("section", {},
-      h("h2", { text: "Sound" }),
-      h("label", { class: "field" }, h("span", { class: "lbl", text: `Volume ${Math.round(s.volume * 100)} %` }),
-        h("input", { type: "range", min: "0", max: "1", step: "0.05", value: s.volume, oninput: (e) => { set("volume", Number(e.target.value)); e.target.previousSibling.textContent = `Volume ${Math.round(s.volume * 100)} %`; }, onchange: () => test("double") })),
-      h("fieldset", {}, h("legend", { text: "Tone" }),
-        radio("timbre", "soft", "Soft tones (sine)", "Pleasant through headphones."),
-        radio("timbre", "buzzer", "Buzzer style (square wave)", "Sounds like a motherboard beeper. A web page cannot drive the PC's internal buzzer itself (browsers give no access to it, and most PCs today have none fitted), so this plays the buzzer sound through your speakers or headphones.")),
-      h("fieldset", {}, h("legend", { text: "Click on every key press" }),
-        radio("keyTick", "pitch", "Different pitch per cell type", "Lets you hear which key you pressed without looking."),
-        radio("keyTick", "same", "Same click for every cell"),
-        radio("keyTick", "off", "No click (milestones only)")),
-      h("fieldset", {}, h("legend", { text: "Spoken announcements" }),
-        check("voiceUndo", "Say which cell an undo removed"),
-        check("voiceMilestones", "Say the total at each milestone"),
-        check("voiceComplete", "Say \"Count complete\" at the end")),
-      h("div", { class: "row wrap" }, h("span", { class: "lbl", text: "Try sounds:" }),
-        core.SOUND_IDS.filter((id) => id !== "none").map((id) => h("button", { onclick: () => test(id), text: SOUND_LABELS[id] })))),
-    h("section", {},
-      h("h2", { text: "Keys" }),
-      check("ignoreRepeat", "A key held down counts only once", "Recommended. Turn off only if you count by holding a key."),
-      h("label", { class: "field" }, h("span", { class: "lbl", text: "Ignore a repeated press of the same key within (ms)" }),
-        h("input", { type: "number", min: "0", max: "500", step: "10", value: s.debounceMs, oninput: (e) => set("debounceMs", Math.max(0, Math.min(500, Number(e.target.value) || 0))) }),
-        h("span", { class: "hint", text: "0 = off. 40–80 ms helps with a worn keyboard that sometimes registers one press twice." })),
-      check("focusAlarm", "Sound an alarm when the window stops receiving keys during a count", "For example when another program takes focus. Keys pressed then are not counted.")),
-    h("section", {},
-      h("h2", { text: "Display" }),
-      h("fieldset", {}, h("legend", { text: "Theme" }),
-        radio("theme", "auto", "Follow the system"), radio("theme", "dark", "Dark (best next to a microscope)"), radio("theme", "light", "Light"))),
-    h("section", {},
-      h("h2", { text: "Data in this browser" }),
-      h("p", { class: "hint", text: "Profiles, settings, the count in progress and saved results are stored only in this browser on this computer. The server stores nothing. Use Export on the Profiles page to copy profiles to another computer." }),
-      h("button", {
-        class: "danger",
-        onclick: () => {
-          if (!confirm("Delete all profiles, settings and saved results from this browser and restore the presets?")) return;
-          try { Object.keys(localStorage).filter((k) => k.startsWith("cellcounter.")).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
-          location.reload();
-        },
-        text: "Reset everything",
-      }))));
-}
-
 // ---------------------------------------------------------------- help view
 
 function renderHelp() {
   const p = activeProfile();
-  const sound = (id) => h("button", { class: "linkish", onclick: async () => { await feedback.unlock(); feedback.setVolume(state.settings.volume); feedback.setTimbre(state.settings.timbre); feedback.play(id); }, text: `▶ ${SOUND_LABELS[id]}` });
-  $("view-help").replaceChildren(h("div", { class: "help" },
+  const sound = (id) => h("button", { class: "linkish", onclick: () => preview(() => feedback.play(id)), text: `▶ ${SOUND_LABELS[id]}` });
+  $("view-help").replaceChildren(h("div", { class: "help card" },
     h("h2", { text: "Counting without looking" }),
     h("ol", {},
-      h("li", { text: "Choose a profile at the top. Each cell type has a key, normally on the number pad." }),
-      h("li", { text: "Click Start once (browsers only play sound after a click or key press). Keep this window in front." }),
-      h("li", { text: "Press the key for each cell. Every press clicks; with \"different pitch per cell\" you can hear which key you hit." }),
-      h("li", { text: "Milestones, the warning and the end of the count each have their own sound. Keys pressed after the end are refused with a buzz, so you cannot over-count." }),
-      h("li", { text: "Undo removes the last cell (and reopens a finished count). Unassigned keys give a low blip." }),
-      h("li", { text: "When the count is complete, enter the WBC to get absolute counts and the NRBC-corrected WBC, then copy, export or print the result." })),
+      h("li", { text: "Set up once in Settings → Cells & keys: for each cell type click Record and press its key. Use Start key test to check every key by ear." }),
+      h("li", { text: "In Settings → Sound, play the sound tour with your headphones so you know every sound." }),
+      h("li", { text: "On the Count page click Start; a short chime confirms sound is on (the header shows \"Sound on\"). Keep the window in front." }),
+      h("li", { text: "Press the key for each cell. Each cell type has its own click tone. Milestones, the warning and the end of the count have their own sounds; keys after the end are refused with a buzz, so you cannot over-count." }),
+      h("li", { text: "Undo removes the last cell (and reopens a finished count). Unassigned keys give a low blip. If the window loses focus, an alarm sounds and counting pauses." }),
+      h("li", { text: "At the end, enter the WBC for absolute counts and the NRBC-corrected WBC, then copy, export or print the result." })),
     h("h3", { text: `Keys and sounds — ${p.name}` }),
     h("div", { class: "scrollx" }, h("table", { class: "restable" },
       h("tbody", {},
-        p.cells.map((c) => h("tr", {}, h("td", {}, h("kbd", { text: core.keyLabel(c.key) })), h("td", { text: c.name }), h("td", { text: c.inTotal ? "" : "not in total" }))),
-        h("tr", {}, h("td", {}, p.undoKeys.map((k) => h("kbd", { text: core.keyLabel(k) }))), h("td", { text: "Undo last" }), h("td", {}, sound(p.sounds.undo)))))),
+        p.cells.map((c) => h("tr", {}, h("td", {}, h("kbd", { text: core.keyLabel(c.key) })), h("td", { text: c.name }),
+          h("td", {}, h("button", { class: "linkish", onclick: () => preview(() => cellClick(p, c.id)), text: "▶ click" })), h("td", { text: c.inTotal ? "" : "not in total" }))),
+        h("tr", {}, h("td", {}, p.undoKeys.map((k) => h("kbd", { text: core.keyLabel(k) }))), h("td", { text: "Undo last" }), h("td", {}, sound(p.sounds.undo)), h("td", {}))))),
     h("ul", { class: "legend" },
       [...p.milestones].sort((a, b) => a.every - b.every).map((m) => h("li", {}, `Every ${m.every}: `, sound(m.sound))),
       p.warnBefore ? h("li", {}, `${p.warnBefore} left: `, sound(p.sounds.warning)) : null,
@@ -843,13 +1088,12 @@ function populateProfileSelect() {
 }
 
 function show(view) {
-  if (!["count", "profiles", "history", "settings", "help"].includes(view)) view = "count";
-  if (state.view === "profiles" && view !== "profiles") state.capture = null;
+  if (!["count", "history", "settings", "help"].includes(view)) view = view === "profiles" ? "settings" : "count";
+  if (view !== "settings") { state.capture = null; state.testing = false; stopTour(); }
   state.view = view;
   for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== `view-${view}`;
   for (const b of document.querySelectorAll("nav [data-view]")) b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false");
   if (view === "count") renderCount();
-  if (view === "profiles") renderProfiles();
   if (view === "history") renderHistory();
   if (view === "settings") renderSettings();
   if (view === "help") renderHelp();
@@ -859,23 +1103,20 @@ function show(view) {
 
 function init() {
   applyTheme();
-  feedback.volume = state.settings.volume;
-  feedback.setTimbre(state.settings.timbre);
+  applyAudioSettings();
   const saved = store.loadSession();
   if (saved && saved.profileId === activeProfile().id) state.session = saved;
   populateProfileSelect();
   $("profile").addEventListener("change", (e) => {
-    if (inProgress() && !confirm("Switching profile discards the current count. Continue?")) {
-      e.target.value = activeProfile().id;
-      return;
-    }
-    state.settings.activeProfile = e.target.value;
-    saveSettings();
-    state.session = null;
-    state.lastCell = null;
-    state.draft = null;
+    if (!setActiveProfile(e.target.value)) e.target.value = activeProfile().id;
     e.target.blur();
     show(state.view);
+  });
+  $("sound").addEventListener("click", async (e) => {
+    e.currentTarget.blur();
+    await feedback.unlock();
+    applyAudioSettings();
+    feedback.play("ready");
   });
   for (const b of document.querySelectorAll("nav [data-view]")) {
     b.addEventListener("click", () => { show(b.dataset.view); b.blur(); });
@@ -889,6 +1130,7 @@ function init() {
   });
   window.addEventListener("beforeunload", (e) => { if (inProgress()) { e.preventDefault(); e.returnValue = ""; } });
   if (!feedback.supported) toast("This browser cannot play sounds; use a current Chrome, Edge or Firefox.");
+  updateSoundStatus();
   show(location.hash.slice(1) || "count");
 
   const ingress = location.pathname.includes("/api/hassio_ingress/");

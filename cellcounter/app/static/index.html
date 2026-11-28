@@ -15,9 +15,9 @@
   <header class="top noprint">
     <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><span>Cell Counter</span></div>
     <label class="profile-pick"><span class="sr-only">Profile</span><select id="profile"></select></label>
+    <button id="sound" class="soundstate off" type="button">Sound off — click to turn on</button>
     <nav aria-label="Pages">
       <button data-view="count">Count</button>
-      <button data-view="profiles">Profiles</button>
       <button data-view="history">Results</button>
       <button data-view="settings">Settings</button>
       <button data-view="help">Help</button>
@@ -25,7 +25,6 @@
   </header>
   <main>
     <div id="view-count" class="view"></div>
-    <div id="view-profiles" class="view" hidden></div>
     <div id="view-history" class="view" hidden></div>
     <div id="view-settings" class="view" hidden></div>
     <div id="view-help" class="view" hidden></div>

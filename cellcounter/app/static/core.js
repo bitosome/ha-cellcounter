@@ -3,6 +3,7 @@
 
 export const SCHEMA_VERSION = 1;
 export const MAX_LIMIT = 10000;
+export const TONE_MAX = 14; // tones 0..14, see audio.js TONE_COUNT
 
 /** Sound ids a profile may name. The audio module defines how each one sounds. */
 export const SOUND_IDS = [
@@ -61,7 +62,7 @@ export const RESERVED_KEYS = new Set(["Tab", "Escape", "ShiftLeft", "ShiftRight"
 // ---------------------------------------------------------------- presets
 
 function cell(id, name, abbr, key, extra = {}) {
-  return { id, name, abbr, key, inTotal: true, nrbc: false, limit: null, color: null, ...extra };
+  return { id, name, abbr, key, inTotal: true, nrbc: false, limit: null, color: null, tone: null, ...extra };
 }
 
 function baseProfile(id, name, limit, cells, extra = {}) {
@@ -147,6 +148,7 @@ export function normalizeProfile(raw, index = 0) {
       nrbc: o.nrbc === true,
       limit: intOrNull(o.limit, 1, MAX_LIMIT),
       color: /^#[0-9a-fA-F]{6}$/.test(o.color || "") ? o.color : defaultColor(i),
+      tone: intOrNull(o.tone, 0, TONE_MAX), // null = by position in the list
     };
   });
   const sounds = { ...DEFAULT_SOUNDS };
@@ -204,6 +206,45 @@ export function validateProfile(p) {
   });
   if (p.limit !== null && p.warnBefore >= p.limit) errors.push("The warning must come before the end of the count.");
   return [...new Set(errors)];
+}
+
+/** The click tone of a cell: its chosen tone, or one picked by its position. */
+export function toneOf(profile, cellId) {
+  const i = profile.cells.findIndex((c) => c.id === cellId);
+  if (i < 0) return 0;
+  const t = profile.cells[i].tone;
+  return t === null || t === undefined ? i % (TONE_MAX + 1) : t;
+}
+
+/**
+ * Assign a key to a cell (`{ cell: id }`) or an undo slot (`{ undo: index }`).
+ * If another cell already uses the key, the two swap keys, so a mapping never
+ * ends up with one key on two cells. Returns the new profile and what moved.
+ */
+export function assignKey(profile, target, code) {
+  const p = { ...profile, cells: profile.cells.map((c) => ({ ...c })), undoKeys: [...profile.undoKeys] };
+  const oldKey = target.cell !== undefined
+    ? (p.cells.find((c) => c.id === target.cell) || {}).key || ""
+    : p.undoKeys[target.undo] || "";
+  if (oldKey === code) return { profile: p, moved: null };
+  let moved = null;
+  const other = p.cells.find((c) => c.key === code && c.id !== target.cell);
+  if (other) {
+    other.key = oldKey;
+    moved = { name: other.name, to: oldKey };
+  }
+  const u = p.undoKeys.findIndex((k, i) => k === code && i !== target.undo);
+  if (u >= 0) {
+    p.undoKeys[u] = oldKey; // an emptied undo slot is dropped by normalizeProfile
+    moved = { name: "Undo", to: oldKey };
+  }
+  if (target.cell !== undefined) {
+    const c = p.cells.find((x) => x.id === target.cell);
+    if (c) c.key = code;
+  } else {
+    p.undoKeys[target.undo] = code;
+  }
+  return { profile: p, moved };
 }
 
 // ---------------------------------------------------------------- counting

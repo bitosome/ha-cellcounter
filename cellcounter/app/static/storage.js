@@ -5,7 +5,10 @@ const PREFIX = "cellcounter.v1.";
 export const HISTORY_MAX = 200;
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  volume: 0.7,
+  volume: 0.8,             // master
+  clickVolume: 0.6,        // key clicks
+  alertVolume: 1,          // milestones, completion, errors, alarm
+  keepAwake: true,         // keep Bluetooth/USB headsets from sleeping between sounds
   timbre: "soft",          // soft | buzzer
   keyTick: "pitch",        // pitch | same | off
   voiceMilestones: false,  // speak the total at each milestone
@@ -16,6 +19,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   focusAlarm: true,        // alarm when the page stops receiving keys during a count
   theme: "auto",           // auto | dark | light
   activeProfile: "wbc100",
+  settingsTab: "cells",     // cells | sound | general
 });
 
 function read(key, fallback) {

@@ -129,3 +129,40 @@ test("key labels and distinct cell pitches", () => {
   const pitches = new Set(Array.from({ length: 14 }, (_, i) => cellPitch(i)));
   assert.equal(pitches.size, 14);
 });
+
+test("assignKey swaps with the cell that already uses the key", () => {
+  const p = wbc();
+  const { profile, moved } = core.assignKey(p, { cell: "band" }, "Numpad7");
+  assert.equal(profile.cells.find((c) => c.id === "band").key, "Numpad7");
+  assert.equal(profile.cells.find((c) => c.id === "neut").key, "Numpad8");
+  assert.deepEqual(moved, { name: "Neutrophil (segmented)", to: "Numpad8" });
+  assert.deepEqual(core.validateProfile(profile), []);
+  assert.equal(p.cells.find((c) => c.id === "band").key, "Numpad8", "input not changed");
+});
+
+test("assignKey moves a key off the undo list and new keys need no swap", () => {
+  const p = wbc();
+  let r = core.assignKey(p, { cell: "neut" }, "Backspace");
+  assert.equal(r.profile.undoKeys[0], "Numpad7");
+  r = core.assignKey(p, { cell: "neut" }, "KeyJ");
+  assert.equal(r.moved, null);
+  assert.equal(r.profile.cells[0].key, "KeyJ");
+  r = core.assignKey(p, { undo: 1 }, "Numpad9");
+  assert.equal(r.profile.undoKeys[1], "Numpad9");
+  assert.equal(r.profile.cells.find((c) => c.id === "lymph").key, "NumpadSubtract");
+  const fresh = { ...p, cells: [...p.cells, { id: "x", name: "X", abbr: "X", key: "", inTotal: true, nrbc: false, limit: null, color: null, tone: null }] };
+  r = core.assignKey(fresh, { cell: "x" }, "Numpad7");
+  assert.equal(r.profile.cells.find((c) => c.id === "neut").key, "");
+  assert.match(core.validateProfile(core.normalizeProfile(r.profile)).join(), /no key assigned/);
+});
+
+test("tones: chosen or by position, all distinct and named", async () => {
+  const { toneName, TONE_COUNT } = await import("../cellcounter/app/static/audio.js");
+  const p = wbc();
+  assert.equal(core.toneOf(p, "band"), 1);
+  p.cells[1].tone = 9;
+  assert.equal(core.toneOf(core.normalizeProfile(p), "band"), 9);
+  assert.equal(TONE_COUNT, core.TONE_MAX + 1);
+  assert.equal(new Set(Array.from({ length: TONE_COUNT }, (_, i) => toneName(i))).size, TONE_COUNT);
+  assert.equal(toneName(0), "G4");
+});
