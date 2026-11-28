@@ -76,7 +76,31 @@ function baseProfile(id, name, limit, cells, extra = {}) {
   });
 }
 
-export function presetProfiles() {
+const PRESET_ET = {
+  "WBC differential (100)": "Leukogramm (100)", "WBC differential (200)": "Leukogramm (200)",
+  "Bone marrow differential (500)": "Luuüdi müelogramm (500)",
+  "Neutrophil (segmented)": "Segmenttuumne neutrofiil", "Band neutrophil": "Kepptuumne neutrofiil",
+  Lymphocyte: "Lümfotsüüt", Monocyte: "Monotsüüt", Eosinophil: "Eosinofiil", Basophil: "Basofiil",
+  Metamyelocyte: "Metamüelotsüüt", Myelocyte: "Müelotsüüt", Promyelocyte: "Promüelotsüüt", Blast: "Blast",
+  "Reactive lymphocyte": "Reaktiivne lümfotsüüt", Other: "Muu", "Nucleated RBC": "Tuumaga erütrotsüüt",
+  "Smudge cell": "Purunenud rakk (Gumprechti vari)", "Band + segmented neutrophil": "Kepp- ja segmenttuumne neutrofiil",
+  "Eosinophil (all stages)": "Eosinofiil (kõik astmed)", "Plasma cell": "Plasmarakk",
+  "Pro/basophilic erythroblast": "Pro-/basofiilne erütroblast", "Poly/orthochromatic erythroblast": "Polü-/ortokromaatne erütroblast",
+};
+const PRESET_ABBR_ET = { Seg: "Seg", Band: "Kepp", Lym: "Lü", Mono: "Mono", Eos: "Eo", Baso: "Ba", Meta: "Meta", Myelo: "Müelo", Pro: "Pro", Blast: "Blast", RL: "RL", Oth: "Muu", NRBC: "NRBC", Smudge: "Pur", Neut: "Neut", Plasma: "Plasma", EryE: "EryV", EryL: "EryH" };
+
+/** Built-in profiles; `lang` "et" gives Estonian names. */
+export function presetProfiles(lang = "en") {
+  const list = presetProfilesEn();
+  if (lang !== "et") return list;
+  return list.map((p) => ({
+    ...p,
+    name: PRESET_ET[p.name] || p.name,
+    cells: p.cells.map((c) => ({ ...c, name: PRESET_ET[c.name] || c.name, abbr: PRESET_ABBR_ET[c.abbr] || c.abbr })),
+  }));
+}
+
+function presetProfilesEn() {
   const wbc = [
     cell("neut", "Neutrophil (segmented)", "Seg", "Numpad7"),
     cell("band", "Band neutrophil", "Band", "Numpad8"),
@@ -176,45 +200,73 @@ export function normalizeProfile(raw, index = 0) {
   };
 }
 
-/** Problems that stop a profile being saved. An empty list means it is valid. */
-export function validateProfile(p) {
+/** Fill {placeholders}; the default translator for messages in this module. */
+export function fill(text, vars) {
+  return vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : text;
+}
+
+/**
+ * Problems that stop a profile being saved. An empty list means it is valid.
+ * `tr(key, vars)` translates the English message key (see i18n.js).
+ */
+export function validateProfile(p, tr = fill) {
   const errors = [];
-  if (!p.name) errors.push("The profile needs a name.");
+  if (!p.name) errors.push(tr("The profile needs a name."));
   if (p.limit !== null && !(Number.isInteger(p.limit) && p.limit >= 1 && p.limit <= MAX_LIMIT)) {
-    errors.push(`The total limit must be a whole number from 1 to ${MAX_LIMIT}, or empty for no limit.`);
+    errors.push(tr("The total limit must be a whole number from 1 to {max}, or empty for no limit.", { max: MAX_LIMIT }));
   }
-  if (!p.cells.length) errors.push("Add at least one cell type.");
-  if (!p.cells.some((c) => c.inTotal)) errors.push("At least one cell type must count toward the total.");
-  if (p.cells.filter((c) => c.nrbc).length > 1) errors.push("Only one cell type can be marked as NRBC.");
+  if (!p.cells.length) errors.push(tr("Add at least one cell type."));
+  if (!p.cells.some((c) => c.inTotal)) errors.push(tr("At least one cell type must count toward the total."));
+  if (p.cells.filter((c) => c.nrbc).length > 1) errors.push(tr("Only one cell type can be marked as NRBC."));
   const owner = new Map();
   const claim = (code, who) => {
     if (!code) return;
-    if (RESERVED_KEYS.has(code)) errors.push(`${who}: ${keyLabel(code)} is reserved and cannot be used.`);
-    if (owner.has(code)) errors.push(`${keyLabel(code)} is assigned to both ${owner.get(code)} and ${who}.`);
+    if (RESERVED_KEYS.has(code)) errors.push(tr("{name}: {key} is reserved and cannot be used.", { name: who, key: keyLabel(code) }));
+    if (owner.has(code)) errors.push(tr("{key} is assigned to both {a} and {b}.", { key: keyLabel(code), a: owner.get(code), b: who }));
     else owner.set(code, who);
   };
   p.cells.forEach((c) => {
-    if (!c.name) errors.push("Every cell type needs a name.");
-    if (!c.key) errors.push(`${c.name || "A cell"} has no key assigned.`);
+    if (!c.name) errors.push(tr("Every cell type needs a name."));
+    if (!c.key) errors.push(tr("{name} has no key assigned.", { name: c.name || tr("A cell") }));
     claim(c.key, c.name);
-    if (c.nrbc && c.inTotal) errors.push(`${c.name}: NRBC are reported per 100 WBC, so they must not count toward the total.`);
-    if (c.limit !== null && p.limit !== null && c.limit > p.limit) errors.push(`${c.name}: its own limit is above the total limit.`);
+    if (c.nrbc && c.inTotal) errors.push(tr("{name}: NRBC are reported per 100 WBC, so they must not count toward the total.", { name: c.name }));
+    if (c.limit !== null && p.limit !== null && c.limit > p.limit) errors.push(tr("{name}: its own limit is above the total limit.", { name: c.name }));
   });
-  p.undoKeys.forEach((k) => claim(k, "Undo"));
-  if (!p.undoKeys.length) errors.push("Assign at least one undo key.");
+  p.undoKeys.forEach((k) => claim(k, tr("Undo")));
+  if (!p.undoKeys.length) errors.push(tr("Assign at least one undo key."));
   const everies = new Set();
   p.milestones.forEach((m) => {
     if (m.once) {
-      if (!(Number.isInteger(m.every) && m.every >= 1)) errors.push("\"Only at\" counts must be whole numbers of 1 or more.");
+      if (!(Number.isInteger(m.every) && m.every >= 1)) errors.push(tr("\"Only at\" counts must be whole numbers of 1 or more."));
     } else if (!(Number.isInteger(m.every) && m.every >= 2)) {
-      errors.push("\"Every\" intervals must be whole numbers of 2 or more.");
+      errors.push(tr("\"Every\" intervals must be whole numbers of 2 or more."));
     }
     const k = `${m.once ? "at" : "every"} ${m.every}`;
-    if (everies.has(k)) errors.push(`There are two count sounds for "${k}".`);
+    if (everies.has(k)) errors.push(tr("There are two count sounds for \"{rule}\".", { rule: k }));
     everies.add(k);
   });
-  if (p.limit !== null && p.warnBefore >= p.limit) errors.push("The warning must come before the end of the count.");
+  if (p.limit !== null && p.warnBefore >= p.limit) errors.push(tr("The warning must come before the end of the count."));
   return [...new Set(errors)];
+}
+
+/** "total" (counts toward the limit), "extra" (reported per 100 counted) or "nrbc" (extra, and corrects the WBC). */
+export function cellRole(c) {
+  return c.nrbc ? "nrbc" : c.inTotal ? "total" : "extra";
+}
+
+/** Set a cell's role; only one cell can be NRBC, so a previous one becomes "extra". Returns the name it took NRBC from. */
+export function setCellRole(profile, cellId, role) {
+  let movedFrom = null;
+  for (const c of profile.cells) {
+    if (c.id === cellId) {
+      c.inTotal = role === "total";
+      c.nrbc = role === "nrbc";
+    } else if (role === "nrbc" && c.nrbc) {
+      c.nrbc = false;
+      movedFrom = c.name;
+    }
+  }
+  return movedFrom;
 }
 
 /** The click tone of a cell: its chosen tone, or one picked by its position. */
@@ -373,7 +425,12 @@ const round = (v, d = 1) => (v === null ? null : Math.round(v * 10 ** d) / 10 **
  * the WBC is given, in ×10⁹/L). Cells outside the total are given per 100
  * counted cells, and NRBC also give the NRBC-corrected WBC.
  */
-export function results(profile, counts, wbc = null) {
+export const DEFAULT_UNIT = "×10⁹/L";
+
+/** Common units for the WBC; the counts are unit-free, so any unit works (absolute = WBC × % / 100). */
+export const WBC_UNITS = ["×10⁹/L", "×10³/µL", "×10⁶/L", "×10⁶/mL", "/µL", "/mm³"];
+
+export function results(profile, counts, wbc = null, decimals = 2) {
   const total = totalOf(profile, counts);
   const w = Number.isFinite(wbc) && wbc > 0 ? wbc : null;
   let nrbcPer100 = null;
@@ -381,19 +438,19 @@ export function results(profile, counts, wbc = null) {
     const count = counts[c.id] || 0;
     if (c.inTotal) {
       const pct = total ? (count / total) * 100 : 0;
-      return { id: c.id, name: c.name, abbr: c.abbr, count, inTotal: true, pct: round(pct), per100: null, absolute: w === null ? null : round((w * pct) / 100, 2) };
+      return { id: c.id, name: c.name, abbr: c.abbr, count, inTotal: true, pct: round(pct), per100: null, absolute: w === null ? null : round((w * pct) / 100, decimals) };
     }
     const per100 = total ? (count / total) * 100 : 0;
     if (c.nrbc) nrbcPer100 = per100;
     return { id: c.id, name: c.name, abbr: c.abbr, count, inTotal: false, nrbc: c.nrbc, pct: null, per100: round(per100), absolute: null };
   });
-  const correctedWbc = w !== null && nrbcPer100 !== null && nrbcPer100 > 0 ? round((w * 100) / (100 + nrbcPer100), 2) : null;
+  const correctedWbc = w !== null && nrbcPer100 !== null && nrbcPer100 > 0 ? round((w * 100) / (100 + nrbcPer100), decimals) : null;
   return { total, rows, wbc: w, nrbcPer100: round(nrbcPer100), correctedWbc };
 }
 
 const fmt = (v) => (v === null || v === undefined ? "" : String(v));
 
-export function reportText({ profileName, sampleId, finishedAt, finishedEarly, limit }, res) {
+export function reportText({ profileName, sampleId, finishedAt, finishedEarly, limit, unit = DEFAULT_UNIT }, res) {
   const lines = [];
   lines.push(`${profileName}${sampleId ? ` — sample ${sampleId}` : ""}`);
   if (finishedAt) lines.push(new Date(finishedAt).toLocaleString());
@@ -402,7 +459,7 @@ export function reportText({ profileName, sampleId, finishedAt, finishedEarly, l
   const width = Math.max(...res.rows.map((r) => r.name.length), 10);
   for (const r of res.rows) {
     if (r.inTotal) {
-      const abs = r.absolute === null ? "" : `   ${r.absolute} ×10⁹/L`;
+      const abs = r.absolute === null ? "" : `   ${r.absolute} ${unit}`;
       lines.push(`${r.name.padEnd(width)}  ${String(r.count).padStart(4)}  ${r.pct.toFixed(1).padStart(5)} %${abs}`);
     }
   }
@@ -413,8 +470,8 @@ export function reportText({ profileName, sampleId, finishedAt, finishedEarly, l
   }
   if (res.wbc !== null) {
     lines.push("");
-    lines.push(`WBC: ${res.wbc} ×10⁹/L`);
-    if (res.correctedWbc !== null) lines.push(`NRBC-corrected WBC: ${res.correctedWbc} ×10⁹/L`);
+    lines.push(`WBC: ${res.wbc} ${unit}`);
+    if (res.correctedWbc !== null) lines.push(`NRBC-corrected WBC: ${res.correctedWbc} ${unit}`);
   }
   return lines.join("\n");
 }
@@ -427,14 +484,14 @@ const csvCell = (v) => {
 };
 
 export function reportCsv(entries) {
-  const header = ["finished", "profile", "sample", "cell", "count", "percent", "per_100_counted", "absolute_1e9_per_l", "total", "limit", "wbc_1e9_per_l", "corrected_wbc_1e9_per_l", "stopped_early"];
+  const header = ["finished", "profile", "sample", "cell", "count", "percent", "per_100_counted", "absolute", "total", "limit", "wbc", "corrected_wbc", "unit", "stopped_early"];
   const out = [header.join(",")];
   for (const e of entries) {
-    const res = results(e.profile, e.counts, e.wbc);
+    const res = results(e.profile, e.counts, e.wbc, e.decimals ?? 2);
     for (const r of res.rows) {
       out.push([
         e.finishedAt ? new Date(e.finishedAt).toISOString() : "", e.profile.name, e.sampleId || "", r.name, r.count,
-        r.pct, r.per100, r.absolute, res.total, e.profile.limit, res.wbc, res.correctedWbc, e.finishedEarly ? "yes" : "no",
+        r.pct, r.per100, r.absolute, res.total, e.profile.limit, res.wbc, res.correctedWbc, e.unit || DEFAULT_UNIT, e.finishedEarly ? "yes" : "no",
       ].map(csvCell).join(","));
     }
   }

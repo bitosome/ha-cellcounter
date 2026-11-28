@@ -119,7 +119,7 @@ test("CSV neutralises spreadsheet formulas and quotes separators", () => {
   const r = press(p, core.newSession(p), "Numpad7", 100);
   const csv = core.reportCsv([{ profile: p, counts: r.session.counts, finishedAt: 0, sampleId: "=HYPERLINK(1,2)", wbc: null }]);
   assert.match(csv, /"'=HYPERLINK\(1,2\)"/);
-  assert.equal(csv.split("\r\n")[0].split(",").length, 13);
+  assert.equal(csv.split("\r\n")[0].split(",").length, 14);
 });
 
 test("key labels and distinct cell pitches", () => {
@@ -198,4 +198,41 @@ test("soundSchedule lists what will sound, and validation of rules", () => {
   assert.match(errs, /"Every" intervals/);
   assert.match(errs, /two count sounds for "every 20"/);
   assert.doesNotMatch(errs, /"Only at"/);
+});
+
+test("results use the chosen unit and decimals; CSV has a unit column", () => {
+  const p = wbc();
+  let s = core.newSession(p);
+  for (let i = 0; i < 3; i++) s = core.handleKey(p, s, "Numpad7", i).session;
+  s = core.handleKey(p, s, "Numpad9", 9).session;
+  const res = core.results(p, s.counts, 7300, 0);
+  assert.equal(res.rows.find((r) => r.id === "neut").absolute, 5475);
+  const txt = core.reportText({ profileName: "x", unit: "/µL" }, res);
+  assert.match(txt, /WBC: 7300 \/µL/);
+  const csv = core.reportCsv([{ profile: p, counts: s.counts, finishedAt: 0, wbc: 7.3, unit: "×10³/µL", decimals: 1 }]).split("\r\n");
+  assert.equal(csv[0].split(",")[12], "unit");
+  assert.equal(csv[1].split(",")[12], "×10³/µL");
+});
+
+test("cell roles: one NRBC at a time", () => {
+  const p = wbc();
+  assert.equal(core.cellRole(p.cells.find((c) => c.id === "nrbc")), "nrbc");
+  assert.equal(core.cellRole(p.cells.find((c) => c.id === "smudge")), "extra");
+  const from = core.setCellRole(p, "smudge", "nrbc");
+  assert.equal(from, "Nucleated RBC");
+  assert.equal(core.cellRole(p.cells.find((c) => c.id === "nrbc")), "extra");
+  core.setCellRole(p, "nrbc", "total");
+  assert.deepEqual(core.validateProfile(p), []);
+});
+
+test("Estonian presets and translated validation", () => {
+  const et = core.presetProfiles("et");
+  assert.equal(et[0].name, "Leukogramm (100)");
+  assert.equal(et[0].cells[0].name, "Segmenttuumne neutrofiil");
+  assert.deepEqual(et[0].cells.map((c) => c.key), core.presetProfiles("en")[0].cells.map((c) => c.key));
+  for (const p of et) assert.deepEqual(core.validateProfile(p), []);
+  const p = core.presetProfiles("en")[0];
+  p.name = "";
+  const errs = core.validateProfile(p, (k) => `«${k}»`);
+  assert.deepEqual(errs, ["«The profile needs a name.»"]);
 });

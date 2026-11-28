@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0f1218">
+  <meta name="theme-color" content="#0e1116">
   <meta name="robots" content="noindex, nofollow">
   <title>Cell Counter</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -13,17 +13,19 @@
 </head>
 <body>
   <header class="top noprint">
-    <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><span>Cell Counter</span></div>
-    <label class="profile-pick appctl"><span class="sr-only">Profile</span><select id="profile"></select></label>
-    <button id="sound" class="soundstate off appctl" type="button">Sound off — click to turn on</button>
-    <button id="syncstate" class="syncstate appctl" type="button" title="Profiles and settings are saved to your account"></button>
-    <nav aria-label="Pages" class="appctl">
-      <button data-view="count">Count</button>
-      <button data-view="history">Results</button>
-      <button data-view="settings">Settings</button>
-      <button data-view="help">Help</button>
-      <button id="userbtn" class="userbtn" type="button" title="Account"></button>
+    <div class="brand"><img src="icon.svg" alt="" width="26" height="26"><span>Cell Counter</span></div>
+    <nav class="mainnav appctl" aria-label="Pages">
+      <button data-view="count" data-i18n="Count">Count</button>
+      <button data-view="history" data-i18n="Results">Results</button>
+      <button data-view="settings" data-i18n="Settings">Settings</button>
     </nav>
+    <div class="hdr-right appctl">
+      <button id="syncstate" class="syncstate" type="button"></button>
+      <button id="sound" class="soundpill off" type="button">Sound off</button>
+      <button id="feedbackbtn" class="hdrbtn" type="button" data-i18n="Feedback" data-i18n-title="Send feedback">Feedback</button>
+      <button id="helpbtn" class="hdrbtn" type="button" data-i18n="Help" data-i18n-title="Help">Help</button>
+      <button id="userbtn" class="avatar" type="button" aria-label="Account" data-i18n-title="Account"></button>
+    </div>
   </header>
   <div id="auth" class="authwrap" hidden></div>
   <main>

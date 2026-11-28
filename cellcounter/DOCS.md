@@ -5,6 +5,11 @@ microscope. Each cell type has a key; every press clicks (optionally a different
 milestones and the end of the count have their own sounds, and keys pressed after the end are
 refused, so you cannot over-count.
 
+## Language
+
+English or Estonian: Settings → General → Language, or the switch on the sign-in page. Each user's
+choice is saved to their account. Estonian browsers start in Estonian.
+
 ## Setting up keys (Settings → Cells & keys)
 
 1. Pick a profile at the top: WBC differential (100 or 200) or bone marrow (500), or add your own.
@@ -15,6 +20,10 @@ refused, so you cannot over-count.
    **click tone** (▶ plays it).
 4. Click **Start key test** and press every key: the screen shows and the speakers play what each
    key does, and nothing is counted. Esc stops the test.
+
+**Counted as**: *Total* counts toward the limit; *Extra /100* is counted alongside and reported
+per 100 counted cells (e.g. smudge cells); *NRBC* is like extra and also gives the NRBC-corrected
+WBC. Own limit, click tone and order are under ⋯ in each row.
 
 Changes are saved at once. Problems (a cell without a key, a limit below a cell's own limit) are
 listed in red and that change is not saved until they are fixed.
@@ -62,6 +71,20 @@ counted cells. NRBC give the corrected WBC: WBC × 100 / (100 + NRBC per 100 WBC
 A web page cannot drive the motherboard beeper: browsers give no access to it, and most current
 PCs have none fitted. **Settings → Tone → Buzzer style** plays the same square-wave beep through
 the speakers or headphones instead.
+
+## Results and units
+
+Settings → Results sets the WBC unit (×10⁹/L, ×10³/µL, ×10⁶/L, ×10⁶/mL, /µL, /mm³ or your own) and
+the number of decimals. Enter the analyser's WBC after a count: absolute counts are WBC × % / 100
+and the NRBC-corrected WBC is WBC × 100 / (100 + NRBC per 100 WBC), both in the same unit as the
+WBC entered. Finished results keep the unit they were counted with; CSV exports have a unit column.
+
+## Feedback
+
+The **Feedback** button in the header sends a message to the administrator with the username, the
+page and the profile in use. In the admin console (Feedback tab) messages can be marked done or
+deleted, and **Copy LLM prompt** copies the selected (or all open) messages as a ready prompt for
+an LLM to propose improvements; user text is fenced in `<feedback>` tags and marked as data.
 
 ## Accounts
 

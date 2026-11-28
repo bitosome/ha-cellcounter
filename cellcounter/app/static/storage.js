@@ -21,8 +21,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
   debounceMs: 0,           // ignore a second press of the same key within this time
   focusAlarm: true,        // alarm when the page stops receiving keys during a count
   theme: "auto",           // auto | dark | light
+  lang: "",                // "" = from the browser; "en" | "et"
+  wbcUnit: "×10⁹/L",       // label for the WBC and absolute counts
+  wbcDecimals: 2,          // decimals for absolute counts and corrected WBC
   activeProfile: "wbc100",
-  settingsTab: "cells",    // cells | sound | general
+  settingsTab: "cells",    // cells | sound | results | general
 });
 
 let prefix = null; // set by setUser()
@@ -33,6 +36,10 @@ export function setUser(username) {
 }
 
 export const lastUser = () => read(`${ROOT}lastUser`, null, true);
+
+/** Interface language last used on this computer (for the sign-in screen). */
+export const deviceLang = () => read(`${ROOT}lang`, "", true);
+export const setDeviceLang = (lang) => write(`${ROOT}lang`, lang, true);
 
 function read(key, fallback, absolute = false) {
   try {
@@ -85,7 +92,7 @@ export function legacyData() {
   return profiles ? { profiles, settings: cleanSettings(settings) } : null;
 }
 
-export const defaultData = () => ({ profiles: presetProfiles(), settings: { ...DEFAULT_SETTINGS } });
+export const defaultData = (lang = "en") => ({ profiles: presetProfiles(lang), settings: { ...DEFAULT_SETTINGS, lang } });
 
 export function loadSession() {
   const s = read("session", null);

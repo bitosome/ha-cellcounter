@@ -45,8 +45,8 @@ class Client:
         return status, hdrs, payload
 
 
-def start(data_dir, gateway, options=None, admin=None, store=None):
-    httpd = server.make_server("127.0.0.1", 0, data_dir, options or {}, admin, gateway, store)
+def start(data_dir, gateway, options=None, admin=None, store=None, fb=None):
+    httpd = server.make_server("127.0.0.1", 0, data_dir, options or {}, admin, gateway, store, fb)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd, f"http://127.0.0.1:{httpd.server_address[1]}"
 
@@ -65,7 +65,7 @@ class ServerTest(unittest.TestCase):
 
         self.checker = AdminChecker(ttl=0, fetch=fetch)
         self.pub, self.pub_url = start(self.tmp.name, "10.255.255.1")  # never matches: public side
-        self.ing, self.ing_url = start(self.tmp.name, "127.0.0.1", admin=self.checker, store=self.pub.RequestHandlerClass.accounts)
+        self.ing, self.ing_url = start(self.tmp.name, "127.0.0.1", admin=self.checker, store=self.pub.RequestHandlerClass.accounts, fb=self.pub.RequestHandlerClass.feedback)
 
     def tearDown(self):
         for s in (self.pub, self.ing):
@@ -192,6 +192,27 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(c2.req("/api/me")[2]["username"], "gus")
         finally:
             s.shutdown(); s.server_close()
+
+    def test_feedback(self):
+        u = Client(self.pub_url)
+        self.assertEqual(u.req("/api/feedback", "POST", {"message": "hello there"})[0], 401)
+        u.req("/api/register", "POST", {"username": "hana", "password": "secret123"})
+        self.assertEqual(u.req("/api/feedback", "POST", {"message": "x"})[0], 400)
+        self.assertEqual(u.req("/api/feedback", "POST", {"message": "Please add every-10 beeps", "context": {"view": "count", "profile": "WBC", "evil": "x"}})[0], 201)
+        self.assertEqual(Client(self.pub_url).req("/admin/api/feedback", headers={"X-Remote-User-Id": "haadmin"})[0], 404)
+        st, _, data = self.admin().req("/admin/api/feedback")
+        self.assertEqual(st, 200)
+        item = data["items"][0]
+        self.assertEqual((item["user"], item["status"], item["context"]), ("hana", "open", {"view": "count", "profile": "WBC"}))
+        self.assertEqual(self.admin().req("/admin/api/overview")[2]["feedbackOpen"], 1)
+        self.assertEqual(self.admin().req(f"/admin/api/feedback/{item['id']}", "POST", {"status": "done"})[2]["status"], "done")
+        self.assertEqual(self.admin().req("/admin/api/overview")[2]["feedbackOpen"], 0)
+        self.assertEqual(self.admin().req(f"/admin/api/feedback/{item['id']}", "POST", {"status": "weird"})[0], 400)
+        self.assertEqual(self.admin("plain").req("/admin/api/feedback")[0], 403)
+        self.assertEqual(self.admin().req(f"/admin/api/feedback/{item['id']}", "DELETE")[0], 200)
+        self.assertEqual(self.admin().req("/admin/api/feedback")[2]["items"], [])
+        codes = [u.req("/api/feedback", "POST", {"message": f"note {i}"})[0] for i in range(11)]
+        self.assertEqual(codes[-1], 429)
 
     def test_is_admin_user_variants(self):
         self.assertTrue(is_admin_user({"is_admin": True}))

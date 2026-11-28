@@ -20,6 +20,8 @@ precedence over this file.
 - Accounts: `app/accounts.py` (scrypt hashes, hashed session tokens, per-user JSON files in `/data/users`, atomic writes). Only profiles and settings are stored server-side; counts and results stay in the browser. Ask the owner before storing anything more (results contain sample IDs).
 - Admin API (`/admin/api/*`, `admin.html`) is served only to the ingress gateway `172.30.32.2` AND an HA admin verified via `hass.AdminChecker` (WebSocket `config/auth/list`). Never trust `X-Remote-User-*` from any other source.
 - Mutating API calls require `X-Requested-With: cellcounter` (CSRF guard); keep CORS off.
+- Interface text: wrap every user-visible string in `t("English text")` (`static/i18n.js`) and add its Estonian translation to `ET`; placeholders `{name}`. `tests/i18n.test.mjs` fails on a missing translation, a mismatched placeholder, a bare string passed to a UI helper, or a variable named `t`. Module-level label constants are translated where they are used. The admin console is English only.
+- Feedback (`app/feedback.py`, `/data/feedback.json`): signed-in users only, rate-limited; admin API lists, marks done, deletes. The LLM prompt fences user text in `<feedback>` tags as data.
 - Counting rules belong in `static/core.js` (pure, tested). The interface only turns events into sound and display.
 - Keys are `KeyboardEvent.code` values (physical keys, Num Lock-independent). Never switch to `key`.
 - Insert user text with text nodes only; keep the CSP free of `unsafe-inline`.

@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from accounts import AccountError, Accounts  # noqa: E402
+from feedback import FeedbackStore  # noqa: E402
 from hass import AdminChecker, HassError  # noqa: E402
 
 LOG = logging.getLogger("cellcounter")
@@ -39,6 +40,7 @@ COOKIE = "cc_session"
 MAX_BODY = 1_100_000
 ADMIN_FILES = {"/admin.html", "/admin.js"}
 USER_PATH = re.compile(r"^/admin/api/users/([0-9a-f]{32})(/password|/sessions)?$")
+FEEDBACK_PATH = re.compile(r"^/admin/api/feedback/([0-9a-f]{32})$")
 
 TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -103,6 +105,7 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     files: dict[str, tuple[bytes, str, str]] = {}
     accounts: Accounts = None  # set in make_server
+    feedback: FeedbackStore = None
     admin: AdminChecker = None
     options: dict = dict(DEFAULT_OPTIONS)
     gateway = INGRESS_GATEWAY
@@ -296,6 +299,10 @@ class Handler(BaseHTTPRequestHandler):
             self.accounts.revoke_all(user["id"])
             token = self.accounts.create_session(user["id"], self.headers.get("User-Agent", ""))
             self._json(200, {"ok": True}, self._cookie(token, self.accounts.session_seconds))
+        elif path == "/api/feedback" and method == "POST":
+            item = self.feedback.add(self._user(), body.get("message"), body.get("context"))
+            LOG.info("Feedback from %s (%d characters)", item["user"], len(item["message"]))
+            self._json(201, {"ok": True})
         elif path == "/api/data" and method == "PUT":
             updated = self.accounts.put_data(self._user()["id"], body)
             self._json(200, {"updated": updated})
@@ -308,10 +315,24 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/admin/api/overview":
             o = self.options
             self._json(200, {
-                "admin": admin_name, "users": self.accounts.list_summaries(),
+                "admin": admin_name, "users": self.accounts.list_summaries(), "feedbackOpen": self.feedback.open_count(),
                 "options": {"allowSignup": bool(o["allow_signup"]), "codeRequired": bool(o["signup_code"]),
                             "maxUsers": o["max_users"], "sessionDays": o["session_days"], "publicUrl": o["public_url"]},
             })
+            return
+        if method == "GET" and path == "/admin/api/feedback":
+            self._json(200, {"items": self.feedback.list()})
+            return
+        fm = FEEDBACK_PATH.match(path)
+        if fm:
+            self._require_app_request()
+            if method == "POST":
+                self._json(200, self.feedback.set_status(fm.group(1), self._body().get("status")))
+            elif method == "DELETE":
+                self.feedback.delete(fm.group(1))
+                self._json(200, {"ok": True})
+            else:
+                raise ApiError("Not found.", 404)
             return
         m = USER_PATH.match(path)
         if not m:
@@ -366,7 +387,8 @@ def read_options(path: str = OPTIONS) -> dict:
 
 
 def make_server(host: str, port: int, data_dir: str, options: dict | None = None, admin: AdminChecker | None = None,
-                gateway: str = INGRESS_GATEWAY, accounts: Accounts | None = None) -> ThreadingHTTPServer:
+                gateway: str = INGRESS_GATEWAY, accounts: Accounts | None = None,
+                feedback: FeedbackStore | None = None) -> ThreadingHTTPServer:
     opts = {**DEFAULT_OPTIONS, **(options or {})}
 
     class Bound(Handler):
@@ -375,6 +397,7 @@ def make_server(host: str, port: int, data_dir: str, options: dict | None = None
     Bound.files = load_files()
     Bound.options = opts
     Bound.accounts = accounts or Accounts(data_dir, session_days=int(opts["session_days"]), max_users=int(opts["max_users"]))
+    Bound.feedback = feedback or FeedbackStore(data_dir)
     Bound.admin = admin or AdminChecker()
     Bound.gateway = gateway
     server = ThreadingHTTPServer((host, port), Bound)

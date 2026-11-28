@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0
+
+- New minimal interface: Count · Results · Settings, with sound, save status, Feedback, Help and
+  account in the header; the profile picker is on the Count page; Settings has a side menu
+  (Cells & keys, Sounds, Results, General) with simple rows, switches and segmented choices.
+- Cells & keys: one "Counted as" choice (Total / Extra /100 / NRBC) replaces two checkboxes;
+  own limit, click tone and reordering fold away under ⋯.
+- Results: WBC unit setting (×10⁹/L, ×10³/µL, ×10⁶/L, ×10⁶/mL, /µL, /mm³ or custom) and decimals;
+  results and CSV carry the unit.
+- Interface in English and Estonian (Settings → General → Language; also on the sign-in page).
+  Estonian presets for new accounts.
+- Feedback: users send a message from the header; the admin console lists it and copies it as a
+  prompt for an LLM.
+
 ## 0.2.0
 
 - Click on every key press is now off by default, with an on/off switch in Settings → Sound

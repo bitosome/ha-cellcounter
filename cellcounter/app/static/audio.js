@@ -168,11 +168,14 @@ export class Feedback {
     this._note({ f: freq, at: 0, d: 0.04 }, this.ctx.currentTime + 0.002, this.clickLevel);
   }
 
-  speak(text) {
+  speak(lang, text) {
     if (typeof speechSynthesis === "undefined" || !text) return;
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang === "et" ? "et-EE" : "en-US";
+      const voice = speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith(u.lang.slice(0, 2)));
+      if (voice) u.voice = voice;
       u.rate = 1.25;
       u.volume = Math.max(0.1, this.volume);
       speechSynthesis.speak(u);
