@@ -306,9 +306,26 @@ test("sum row validation", () => {
 test("sum rows list their parts; duplicate profile names are told apart", () => {
   const et = core.presetProfiles("et")[1];
   const res = core.results(et, {});
-  assert.deepEqual(res.groups.map((g) => g.parts.join(" + ")), ["Seg + Kepp", "Lü + RL", "Pro + Müelo + Meta"]);
+  assert.deepEqual(res.groups.map((g) => g.parts.join(" + ")), ["S + K", "L + R", "P + Mü + Mt"]);
   const ps = [{ id: "a", name: "WBC" }, { id: "b", name: "WBC" }, { id: "c", name: "Other" }, { id: "d", name: "WBC" }];
   assert.deepEqual([...core.profileLabels(ps).values()], ["WBC", "WBC (2)", "Other", "WBC (3)"]);
   assert.equal(core.uniqueName("Other", ps), "Other (2)");
   assert.equal(core.uniqueName("New", ps), "New");
+});
+
+test("short key labels; older default short names switch over, typed ones stay", () => {
+  const labels = (lang) => core.presetProfiles(lang)[0].cells.map((c) => c.abbr).join(" ");
+  assert.equal(labels("et"), "S K L Mo E Ba Mt Mü P Bl R X N G");
+  assert.equal(labels("en"), "S Bd L Mo E Ba Mt My P Bl R X N G");
+  const old = core.normalizeProfile({
+    id: "wbc200", name: "Leukogramm (200)", undoKeys: ["Backspace"],
+    cells: [
+      { id: "neut", name: "Segmenttuumne neutrofiil", abbr: "Seg", key: "Numpad7" },
+      { id: "myelo", name: "Müelotsüüt", abbr: "Müelo", key: "Numpad2" },
+      { id: "lymph", name: "Lümfotsüüt", abbr: "Lümf", key: "Numpad9" },
+      { id: "c1", name: "My own", abbr: "Seg", key: "KeyQ" },
+    ],
+  });
+  assert.deepEqual(old.cells.map((c) => c.abbr), ["S", "Mü", "Lümf", "Seg"]);
+  assert.deepEqual(core.normalizeProfile(old).cells.map((c) => c.abbr), ["S", "Mü", "Lümf", "Seg"], "stable");
 });

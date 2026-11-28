@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2
+
+- Short names ("Lühend") are short key labels that fit keypad stickers: mostly one letter, two
+  where letters clash. Estonian: S K L Mo E Ba Mt Mü P Bl R X N G (marrow: N, Pl, Ev, Eh);
+  English: S Bd L Mo E Ba Mt My P Bl R X N G (marrow: N, Pl, Ee, El). Built-in cell types still
+  using an old default short name switch over automatically; names typed by users stay.
+
 ## 0.5.1
 
 - Results show what each sum row adds up (e.g. "Pro + Müelo + Meta" under IG), and an ⓘ next to

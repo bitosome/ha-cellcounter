@@ -92,7 +92,18 @@ const PRESET_ET = {
   "Immature granulocytes (IG)": "Ebaküpsed granulotsüüdid (IG)", "Granulocytic series (myeloid)": "Granulopoees (müeloidne rida)",
   "Erythroid precursors": "Erütropoees (erütroidsed eellased)", "M:E ratio": "M:E suhe",
 };
-const PRESET_ABBR_ET = { Seg: "Seg", Band: "Kepp", Lym: "Lü", Mono: "Mono", Eos: "Eo", Baso: "Ba", Meta: "Meta", Myelo: "Müelo", Pro: "Pro", Blast: "Blast", RL: "RL", Oth: "Muu", NRBC: "NRBC", Smudge: "Pur", Neut: "Neut", Plasma: "Plasma", EryE: "EryV", EryL: "EryH" };
+// Short key labels (mostly one letter, two where letters clash: Mo/Mü/Mt, Ba/Bl), so they fit
+// on keypad stickers. Estonian differs only where the word does.
+const PRESET_ABBR_ET = { Bd: "K", My: "Mü", Ee: "Ev", El: "Eh" };
+
+// Default short names before 0.6 (English and Estonian) → the short labels, by cell id. Only
+// built-in cell types still using an old default are changed; anything typed by a user stays.
+const OLD_ABBR = {
+  Seg: "S", Band: "Bd", Kepp: "K", Lym: "L", "Lü": "L", Mono: "Mo", Eos: "E", Eo: "E", Baso: "Ba",
+  Meta: "Mt", Myelo: "My", "Müelo": "Mü", Pro: "P", Blast: "Bl", RL: "R", Oth: "X", Muu: "X", NRBC: "N",
+  Smudge: "G", Pur: "G", Neut: "N", Plasma: "Pl", EryE: "Ee", EryV: "Ev", EryL: "El", EryH: "Eh",
+};
+const PRESET_CELL_IDS = new Set(["neut", "band", "lymph", "mono", "eos", "baso", "meta", "myelo", "pro", "blast", "rl", "other", "nrbc", "smudge", "plasma", "ery_early", "ery_late"]);
 
 /** Built-in profiles; `lang` "et" gives Estonian names. */
 export function presetProfiles(lang = "en") {
@@ -124,35 +135,35 @@ const MARROW_GROUPS = [
 
 function presetProfilesEn() {
   const wbc = [
-    cell("neut", "Neutrophil (segmented)", "Seg", "Numpad7"),
-    cell("band", "Band neutrophil", "Band", "Numpad8"),
-    cell("lymph", "Lymphocyte", "Lym", "Numpad9"),
-    cell("mono", "Monocyte", "Mono", "Numpad4"),
-    cell("eos", "Eosinophil", "Eos", "Numpad5"),
-    cell("baso", "Basophil", "Baso", "Numpad6"),
-    cell("meta", "Metamyelocyte", "Meta", "Numpad1"),
-    cell("myelo", "Myelocyte", "Myelo", "Numpad2"),
-    cell("pro", "Promyelocyte", "Pro", "Numpad3"),
-    cell("blast", "Blast", "Blast", "Numpad0"),
-    cell("rl", "Reactive lymphocyte", "RL", "NumpadDecimal"),
-    cell("other", "Other", "Oth", "NumpadMultiply"),
-    cell("nrbc", "Nucleated RBC", "NRBC", "NumpadAdd", { inTotal: false, nrbc: true }),
-    cell("smudge", "Smudge cell", "Smudge", "NumpadDivide", { inTotal: false }),
+    cell("neut", "Neutrophil (segmented)", "S", "Numpad7"),
+    cell("band", "Band neutrophil", "Bd", "Numpad8"),
+    cell("lymph", "Lymphocyte", "L", "Numpad9"),
+    cell("mono", "Monocyte", "Mo", "Numpad4"),
+    cell("eos", "Eosinophil", "E", "Numpad5"),
+    cell("baso", "Basophil", "Ba", "Numpad6"),
+    cell("meta", "Metamyelocyte", "Mt", "Numpad1"),
+    cell("myelo", "Myelocyte", "My", "Numpad2"),
+    cell("pro", "Promyelocyte", "P", "Numpad3"),
+    cell("blast", "Blast", "Bl", "Numpad0"),
+    cell("rl", "Reactive lymphocyte", "R", "NumpadDecimal"),
+    cell("other", "Other", "X", "NumpadMultiply"),
+    cell("nrbc", "Nucleated RBC", "N", "NumpadAdd", { inTotal: false, nrbc: true }),
+    cell("smudge", "Smudge cell", "G", "NumpadDivide", { inTotal: false }),
   ];
   const marrow = [
-    cell("blast", "Blast", "Blast", "Numpad0"),
-    cell("pro", "Promyelocyte", "Pro", "Numpad1"),
-    cell("myelo", "Myelocyte", "Myelo", "Numpad2"),
-    cell("meta", "Metamyelocyte", "Meta", "Numpad3"),
-    cell("neut", "Band + segmented neutrophil", "Neut", "Numpad4"),
-    cell("eos", "Eosinophil (all stages)", "Eos", "Numpad5"),
-    cell("baso", "Basophil", "Baso", "Numpad6"),
-    cell("mono", "Monocyte", "Mono", "Numpad7"),
-    cell("lymph", "Lymphocyte", "Lym", "Numpad8"),
-    cell("plasma", "Plasma cell", "Plasma", "Numpad9"),
-    cell("ery_early", "Pro/basophilic erythroblast", "EryE", "NumpadDecimal"),
-    cell("ery_late", "Poly/orthochromatic erythroblast", "EryL", "NumpadAdd"),
-    cell("other", "Other", "Oth", "NumpadMultiply"),
+    cell("blast", "Blast", "Bl", "Numpad0"),
+    cell("pro", "Promyelocyte", "P", "Numpad1"),
+    cell("myelo", "Myelocyte", "My", "Numpad2"),
+    cell("meta", "Metamyelocyte", "Mt", "Numpad3"),
+    cell("neut", "Band + segmented neutrophil", "N", "Numpad4"),
+    cell("eos", "Eosinophil (all stages)", "E", "Numpad5"),
+    cell("baso", "Basophil", "Ba", "Numpad6"),
+    cell("mono", "Monocyte", "Mo", "Numpad7"),
+    cell("lymph", "Lymphocyte", "L", "Numpad8"),
+    cell("plasma", "Plasma cell", "Pl", "Numpad9"),
+    cell("ery_early", "Pro/basophilic erythroblast", "Ee", "NumpadDecimal"),
+    cell("ery_late", "Poly/orthochromatic erythroblast", "El", "NumpadAdd"),
+    cell("other", "Other", "X", "NumpadMultiply"),
   ];
   return [
     baseProfile("wbc100", "WBC differential (100)", 100, wbc, { groups: WBC_GROUPS }),
@@ -204,10 +215,12 @@ export function normalizeProfile(raw, index = 0) {
     while (seen.has(id)) id = `${id}_${i}`;
     seen.add(id);
     const name = str(o.name, 60) || `Cell ${i + 1}`;
+    let abbr = str(o.abbr, 10) || name.slice(0, 5);
+    if (PRESET_CELL_IDS.has(id) && OLD_ABBR[abbr]) abbr = OLD_ABBR[abbr];
     return {
       id,
       name,
-      abbr: str(o.abbr, 10) || name.slice(0, 5),
+      abbr,
       key: str(o.key, 40),
       inTotal: o.inTotal !== false,
       nrbc: o.nrbc === true,
