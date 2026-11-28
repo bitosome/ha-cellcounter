@@ -112,3 +112,39 @@ test("profiles without the built-in cell types get no interpretation; texts are 
   const r = interpret(wbcProfile(), { blast: 30, neut: 70 }, null, "×10⁹/L", (k, v) => `«${core.fill(k, v)}»`);
   assert.ok(r.findings.every((f) => f.title.startsWith("«") && f.text.startsWith("«")));
 });
+
+test("schistocyte and reticulocyte counts are interpreted", () => {
+  const presets = core.presetProfiles("en");
+  const sch = presets.find((p) => p.id === "schisto1000");
+  assert.match(interpret(sch, { rbc: 985, schisto: 15 }).findings[0].title, /^Schistocytes 1\.5% \(≥1%\)/);
+  assert.equal(interpret(sch, { rbc: 985, schisto: 15 }).findings[0].level, "urgent");
+  assert.match(interpret(sch, { rbc: 996, schisto: 4 }).findings[0].title, /under 1%/);
+  assert.match(interpret(sch, { rbc: 1000, schisto: 0 }).findings[0].title, /^No schistocytes in 1000 red cells/);
+  const ret = presets.find((p) => p.id === "retic1000");
+  const high = interpret(ret, { rbc: 950, retic: 50 }, null, "", undefined, { rbc: 3.0 });
+  assert.match(high.findings[0].title, /^Reticulocytosis \(150 ×10⁹\/L · 5\.0%\)/);
+  const low = interpret(ret, { rbc: 998, retic: 2 });
+  assert.match(low.findings[0].title, /^Low reticulocytes \(0\.2%\)/);
+  assert.ok(low.notes.some((n) => /No RBC count/.test(n)));
+  const normal = interpret(ret, { rbc: 985, retic: 15 }, null, "", undefined, { rbc: 4.5 });
+  assert.match(normal.findings[0].title, /within the reference interval \(68 ×10⁹\/L · 1\.5%\)/);
+});
+
+test("morphology checklist feeds the interpretation", () => {
+  const normalCounts = { neut: 58, band: 2, lymph: 30, mono: 6, eos: 3, baso: 1 };
+  const tma = interpret(wbcProfile(), normalCounts, 6.5, "×10⁹/L", undefined, { morph: { schisto: "2+", plt_est: "decreased", poly: "2+" } });
+  assert.equal(tma.findings[0].level, "urgent");
+  assert.ok(has(tma, /^Schistocytes with a low platelet estimate/));
+  assert.ok(has(tma, /^Schistocytes 2\+/));
+  assert.ok(has(tma, /^Polychromasia 2\+/));
+  assert.ok(has(tma, /^Platelet estimate decreased/));
+  assert.ok(!has(tma, /No abnormality/));
+  const pseudo = interpret(wbcProfile(), normalCounts, 6.5, "×10⁹/L", undefined, { morph: { plt_clumps: "present", plt_est: "decreased", plt_giant: "3+" } });
+  assert.ok(has(pseudo, /^Platelet clumps present/));
+  assert.ok(has(pseudo, /^Giant platelets 3\+/));
+  assert.ok(!has(pseudo, /^Platelet estimate decreased/), "clumps explain the low estimate");
+  const iron = interpret(wbcProfile(), normalCounts, 6.5, "×10⁹/L", undefined, { morph: { micro: "3+", hypo: "2+", ellipto: "2+" } });
+  assert.ok(has(iron, /^Microcytes 3\+, Hypochromic cells 2\+/));
+  const marrow = interpret(marrowProfile(), { blast: 0, pro: 15, myelo: 60, meta: 70, neut: 150, eos: 15, baso: 2, mono: 10, lymph: 60, plasma: 8, ery_early: 25, ery_late: 85 }, null, "", undefined, { morph: { schisto: "3+" } });
+  assert.deepEqual(titles(marrow), ["No abnormality by these rules"], "the checklist is for blood films");
+});

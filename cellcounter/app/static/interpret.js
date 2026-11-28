@@ -5,6 +5,7 @@
 // IMWG 2014. Cell types are recognised by the ids of the built-in profiles (neut, band, lymph,
 // rl, mono, eos, baso, meta, myelo, pro, blast, nrbc, smudge, plasma, ery_early, ery_late, other).
 import { fill, parseUnit, totalOf } from "./core.js";
+import { recorded } from "./morphology.js";
 
 /** Adult reference intervals: [absolute low, absolute high (×10⁹/L), percent low, percent high]. */
 export const ADULT_REFERENCE = {
@@ -42,7 +43,7 @@ const RANK = { urgent: 0, abnormal: 1, info: 2 };
  * Findings for a finished count: { kind: "blood" | "marrow" | null, findings: [{ level, title,
  * text }], notes: [text] }. `tr(key, vars)` translates the English message keys (see i18n.js).
  */
-export function interpret(profile, counts, wbc = null, unit = "×10⁹/L", tr = fill) {
+export function interpret(profile, counts, wbc = null, unit = "×10⁹/L", tr = fill, { rbc = null, morph = null } = {}) {
   const total = totalOf(profile, counts);
   const has = (id) => profile.cells.some((c) => c.id === id);
   const n = (id) => (has(id) ? counts[id] || 0 : 0);
@@ -51,9 +52,13 @@ export function interpret(profile, counts, wbc = null, unit = "×10⁹/L", tr = 
   const f1 = (v) => v.toFixed(1);
   const marrow = has("ery_early") || has("ery_late") || profile.id.startsWith("marrow");
   const blood = !marrow && has("neut") && has("lymph");
-  const out = { kind: marrow ? "marrow" : blood ? "blood" : null, findings: [], notes: [], total };
+  const seen = marrow ? [] : recorded(morph, tr); // red cell and platelet checklist (blood films only)
+  const kind = marrow ? "marrow" : blood ? "blood" : has("schisto") ? "schisto" : has("retic") ? "retic" : seen.length ? "morphology" : null;
+  const out = { kind, findings: [], notes: [], total };
   if (!out.kind || !total) return out;
   const add = (level, title, text) => out.findings.push({ level, title, text });
+  const schistoMany = tr("ICSH: schistocytes at 1% or more, when they are the main red cell abnormality, support thrombotic microangiopathy in adults. Urgent: platelet count, LDH, haptoglobin, bilirubin, creatinine, coagulation screen and a direct antiglobulin test. If TTP is possible, send ADAMTS13 before plasma exchange and treat as an emergency.");
+  const schistoFew = tr("Small numbers occur with prosthetic heart valves, renal disease, pre-eclampsia, burns and in newborns; under 0.5% can be seen in healthy adults. Repeat and review if thrombotic microangiopathy is suspected.");
 
   const blast = pct("blast");
   const pro = pct("pro");
@@ -113,7 +118,7 @@ export function interpret(profile, counts, wbc = null, unit = "×10⁹/L", tr = 
 
     out.notes.push(tr("Adult reference intervals used (×10⁹/L): neutrophils 2.0–7.0, lymphocytes 1.0–3.0, monocytes 0.2–1.0, eosinophils 0.02–0.5, basophils up to 0.1 (Dacie & Lewis). Children, pregnancy and your own laboratory's intervals differ."));
     if (g === null) out.notes.push(tr("No WBC in a recognised unit: only percentages were assessed. Relative changes can mislead; enter the WBC to assess absolute counts."));
-  } else {
+  } else if (out.kind === "marrow") {
     const plasma = pct("plasma");
     const erythroid = pct("ery_early", "ery_late");
     const myeloid = pct("blast", "pro", "myelo", "meta", "neut", "eos", "baso");
@@ -143,6 +148,61 @@ export function interpret(profile, counts, wbc = null, unit = "×10⁹/L", tr = 
     if (lymph > 25) add("abnormal", tr("Lymphocytes increased ({pct}%)", { pct: f1(lymph) }), tr("Adult marrow usually has under 20%. Consider infiltration by lymphoma or CLL (flow cytometry, trephine biopsy), reactive lymphocytosis, or dilution with peripheral blood. Children normally have more."));
     if (eos > 6) add("info", tr("Marrow eosinophilia ({pct}%)", { pct: f1(eos) }), eosCauses);
     if (!out.findings.length) add("info", tr("No abnormality by these rules"), tr("Blasts under 5%, plasma cells under 5% and an M:E ratio in the typical range. Cellularity, megakaryocytes, dysplasia and iron stores must be assessed on the slides."));
+  }
+
+  if (out.kind === "schisto") {
+    const sc = pct("schisto");
+    if (sc >= 1) add("urgent", tr("Schistocytes {pct}% (≥1%)", { pct: f1(sc) }), schistoMany);
+    else if (sc > 0) add("info", tr("Schistocytes present ({pct}%, under 1%)", { pct: f1(sc) }), schistoFew);
+    else add("info", tr("No schistocytes in {n} red cells", { n: total }), tr("This makes an active thrombotic microangiopathy less likely but does not exclude it. Repeat if clinical suspicion remains."));
+  }
+  if (out.kind === "retic") {
+    const rt = pct("retic");
+    const absolute = Number.isFinite(rbc) && rbc > 0 ? rbc * 10 * rt : null; // ×10⁹/L
+    const value = absolute !== null ? `${absolute.toFixed(0)} ×10⁹/L · ${f1(rt)}%` : `${f1(rt)}%`;
+    const high = absolute !== null ? absolute > 100 : rt > 2.5;
+    const low = absolute !== null ? absolute < 50 : rt < 0.5;
+    if (high) add("abnormal", tr("Reticulocytosis ({value})", { value }), tr("The marrow is responding: haemolysis, recent bleeding, treatment of iron, B12 or folate deficiency, recovery after chemotherapy. Check haemoglobin, bilirubin, LDH, haptoglobin and the direct antiglobulin test."));
+    else if (low) add("abnormal", tr("Low reticulocytes ({value})", { value }), tr("With anaemia this means too little red cell production: iron, B12 or folate deficiency, anaemia of chronic disease or kidney disease, marrow failure (aplastic anaemia, pure red cell aplasia, parvovirus B19), chemotherapy. Always read the result together with the haemoglobin."));
+    else add("info", tr("Reticulocytes within the reference interval ({value})", { value }), tr("Adult interval 0.5–2.5%, about 50–100 ×10⁹/L (Dacie & Lewis). In an anaemic patient a normal count is an inadequate response."));
+    if (absolute === null) out.notes.push(tr("No RBC count entered: only the percentage was assessed. The absolute reticulocyte count (RBC × %) is preferred."));
+  }
+
+  if (seen.length) {
+    const got = (...ids) => seen.filter((r) => ids.includes(r.id));
+    const label = (items) => items.map((r) => r.label).join(", ");
+    const rule = (level, ids, text) => { const items = got(...ids); if (items.length) add(level, label(items), text); };
+    const schisto = got("schisto")[0];
+    const lowPlatelets = seen.some((r) => r.id === "plt_est" && (morph || {}).plt_est === "decreased");
+    const clumps = got("plt_clumps", "plt_satell").length > 0;
+    if (schisto && lowPlatelets) add("urgent", tr("Schistocytes with a low platelet estimate"), tr("This combination means thrombotic microangiopathy (TTP, HUS) or DIC until proven otherwise: urgent clinical review."));
+    if (schisto) add(schisto.grade === "1+" ? "info" : "urgent", schisto.label, schisto.grade === "1+" ? schistoFew : schistoMany);
+    rule("abnormal", ["sickle"], tr("Sickle cell disease (HbSS, HbSC, HbS/β-thalassaemia): confirm with haemoglobin analysis (HPLC or electrophoresis). Sickle cells are not seen in sickle cell trait."));
+    rule("abnormal", ["sphero"], tr("Hereditary spherocytosis or autoimmune haemolytic anaemia (the direct antiglobulin test separates them); also burns, ABO-incompatible transfusion and Clostridium sepsis. Look for polychromasia."));
+    rule("abnormal", ["bite", "contracted"], tr("Oxidative haemolysis: G6PD deficiency (test after the acute episode), oxidant drugs such as dapsone, unstable haemoglobins. A Heinz body preparation can help."));
+    rule("abnormal", ["teardrop"], tr("Primary myelofibrosis and other marrow infiltration (look for a leukoerythroblastic picture), thalassaemia, megaloblastic anaemia."));
+    rule("abnormal", ["target"], tr("Liver disease (obstructive jaundice), thalassaemia, haemoglobin C or E, iron deficiency, hyposplenism."));
+    rule("abnormal", ["ellipto"], tr("Hereditary elliptocytosis when numerous; pencil cells in iron deficiency; also thalassaemia and megaloblastic anaemia."));
+    rule("abnormal", ["acantho"], tr("Severe liver disease (spur cell anaemia), hyposplenism, abetalipoproteinaemia, neuroacanthocytosis, McLeod phenotype."));
+    rule("info", ["echino"], tr("Often a storage or drying artefact: check a fresh film. True causes: uraemia, pyruvate kinase deficiency, liver disease."));
+    rule("info", ["stomato"], tr("Alcohol and liver disease, hereditary stomatocytosis; a few can be an artefact."));
+    rule("abnormal", ["micro", "hypo"], tr("Iron deficiency (check ferritin), thalassaemia trait (red cell count, HbA2), anaemia of chronic disease, sideroblastic anaemia, lead poisoning."));
+    rule("abnormal", ["macro", "ovalmacro"], tr("B12 or folate deficiency (oval macrocytes, hypersegmented neutrophils), alcohol, liver disease, hypothyroidism, MDS, drugs such as hydroxycarbamide and methotrexate, reticulocytosis."));
+    rule("info", ["aniso"], tr("Non-specific variation in red cell size (raised RDW): iron, B12 or folate deficiency, recent transfusion, MDS."));
+    rule("abnormal", ["poly"], tr("Raised reticulocytes: haemolysis, bleeding or marrow recovery. A reticulocyte count measures it."));
+    rule("abnormal", ["stippling"], tr("Coarse stippling: lead poisoning, thalassaemia, MDS, pyrimidine 5′-nucleotidase deficiency, megaloblastic anaemia."));
+    rule("abnormal", ["hj", "pappen"], tr("Absent or poorly functioning spleen (splenectomy, coeliac disease, sickle cell disease); also megaloblastic and sideroblastic anaemia."));
+    rule("abnormal", ["rouleaux"], tr("Raised plasma proteins: myeloma and other paraproteins (serum protein electrophoresis), chronic inflammation, raised fibrinogen. Assess in the thin part of the film."));
+    rule("abnormal", ["agglut"], tr("Cold agglutinins (Mycoplasma, EBV, lymphoma): warm the sample to 37 °C and repeat. The analyser's MCV and MCHC are unreliable."));
+    rule("abnormal", ["plt_clumps", "plt_satell"], tr("The analyser's platelet count is falsely low (pseudothrombocytopenia), usually EDTA-dependent and harmless. Check the film edges and tail, and repeat with a citrate or fresh sample before a low count is reported."));
+    rule("abnormal", ["plt_giant"], tr("Increased platelet turnover (immune thrombocytopenia), myeloproliferative neoplasms and MDS, or inherited macrothrombocytopenia (MYH9-related disease with Döhle-like inclusions, Bernard–Soulier syndrome). Analysers can undercount giant platelets."));
+    rule("info", ["plt_hypogran"], tr("Seen in MDS and grey platelet syndrome; can also be an artefact of platelet activation in the tube."));
+    const estimate = (morph || {}).plt_est;
+    if (estimate === "decreased" && !clumps) add("abnormal", tr("Platelet estimate decreased"), tr("First exclude clumps and a clotted sample. Then consider immune thrombocytopenia, drugs (including heparin), infection, DIC and thrombotic microangiopathy, liver disease and hypersplenism, marrow failure or infiltration."));
+    if (estimate === "increased") add("abnormal", tr("Platelet estimate increased"), tr("Usually reactive: iron deficiency, infection, inflammation, bleeding, after splenectomy. If persistent without a cause, consider a myeloproliferative neoplasm (JAK2, CALR, MPL)."));
+    out.notes.push(tr("Morphology is taken from the checklist as recorded (ICSH 2015 grading); the percentages behind the grades are estimates."));
+    // The "no abnormality" line no longer applies once morphology findings were added.
+    if (out.findings.length > 1) out.findings = out.findings.filter((f) => f.title !== tr("No abnormality by these rules"));
   }
 
   const [lo, hi] = confidence(5, total);

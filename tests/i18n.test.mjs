@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { t, setLang, detectLang, _dictionaries } from "../cellcounter/app/static/i18n.js";
 import { SOUND_LABELS } from "../cellcounter/app/static/audio.js";
+import { FINDINGS, GROUPS } from "../cellcounter/app/static/morphology.js";
 
 const app = readFileSync(new URL("../cellcounter/app/static/app.js", import.meta.url), "utf8");
 const core = readFileSync(new URL("../cellcounter/app/static/core.js", import.meta.url), "utf8");
@@ -20,7 +21,8 @@ const helpStrings = [...helpBody.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => un
 
 test("every interface string has an Estonian translation", () => {
   const keys = new Set([
-    ...keysIn(app, "t"), ...helpStrings, ...keysIn(core, "tr"), ...keysIn(rules, "tr"), "Urgent review", "Abnormal", "Note", ...Object.values(SOUND_LABELS),
+    ...keysIn(app, "t"), ...helpStrings, ...keysIn(core, "tr"), ...keysIn(rules, "tr"), "Urgent review", "Abnormal", "Note",
+    ...FINDINGS.map((f) => f.name), ...GROUPS.map((g) => g[1]), "present", "decreased", "normal", "increased", ...Object.values(SOUND_LABELS),
     ...constants("SYNC_TEXT"), ...constants("ROLE_OPTIONS"), ...constants("SETTINGS_TABS"),
     "Count", "Results", "Settings", "Feedback", "Help", "Send feedback", "Account",
   ]);

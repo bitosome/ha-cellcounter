@@ -4,6 +4,7 @@ import * as core from "./core.js";
 import { Feedback, SOUND_LABELS, TONE_COUNT, cellPitch, toneName } from "./audio.js";
 import * as store from "./storage.js";
 import { interpret } from "./interpret.js";
+import { FINDINGS, GROUPS as MORPH_GROUPS, nextGrade, recorded, morphologyLines } from "./morphology.js";
 import { t, setLang, getLang, detectLang, translatePage, LANGS } from "./i18n.js";
 
 const feedback = new Feedback();
@@ -324,6 +325,8 @@ function recordFinished(profile) {
     counts: { ...s.counts },
     sampleId: s.sampleId || "",
     wbc: s.wbc ?? null,
+    rbc: s.rbc ?? null,
+    morph: { ...(s.morph || {}) },
     unit: state.settings.wbcUnit || core.DEFAULT_UNIT,
     decimals: state.settings.wbcDecimals ?? 2,
   };
@@ -424,7 +427,7 @@ function onKeyDown(e) {
   }
   const p = activeProfile();
   const code = e.code;
-  const mapped = p.undoKeys.includes(code) || !!core.cellForKey(p, code);
+  const mapped = p.undoKeys.includes(code) || !!core.keyAction(p, code);
   if (!mapped) {
     if (inProgress() && !MODIFIER_CODES.test(code) && !core.RESERVED_KEYS.has(code) && !e.repeat) {
       feedback.play(p.sounds.unmapped);
@@ -467,7 +470,8 @@ function recordKey(e) {
   } else {
     feedback.play(state.draft.sounds.undo);
   }
-  const name = target.cell !== undefined ? (state.draft.cells.find((c) => c.id === target.cell) || {}).name : t("Undo");
+  const hit = target.cell !== undefined ? state.draft.cells.find((c) => c.id === target.cell) || {} : null;
+  const name = hit ? (target.alt ? `${hit.name} ×${hit.altStep}` : hit.name) : t("Undo");
   let msg = `${core.keyLabel(e.code)} → ${name || t("cell")}`;
   if (moved) msg += ` · ${t("{name} moved to {key}", { name: moved.name, key: moved.to ? core.keyLabel(moved.to) : t("no key") })}`;
   if (!saved) msg += " · not saved yet";
@@ -485,12 +489,13 @@ function testKey(e) {
   }
   if (e.repeat && state.settings.ignoreRepeat) return;
   const p = state.draft || activeProfile();
-  const c = core.cellForKey(p, e.code);
+  const action = core.keyAction(p, e.code);
+  const c = action ? action.cell : null;
   let text;
   let kind;
   if (c) {
     cellTone(p, c.id);
-    text = c.name;
+    text = action.step > 1 ? `${c.name} ×${action.step}` : c.name;
     kind = "cell";
   } else if (p.undoKeys.includes(e.code)) {
     feedback.play(p.sounds.undo);
@@ -629,7 +634,7 @@ function renderCount() {
   const roleTag = { extra: t("extra"), nrbc: "NRBC" };
   const grid = h("section", { class: "grid noprint", "aria-label": t("Cell types") },
     p.cells.map((c) => h("div", { class: `tile ${c.inTotal ? "" : "excluded"}`, "data-cell": c.id, style: { "--cell": c.color } },
-      h("div", { class: "tile-top" }, h("kbd", { text: core.keyLabel(c.key) }), h("span", { class: "tile-pct", "data-pct": "" })),
+      h("div", { class: "tile-top" }, h("span", {}, h("kbd", { text: core.keyLabel(c.key) }), c.altKey ? h("kbd", { class: "alt", text: `${core.keyLabel(c.altKey)} ×${c.altStep}` }) : null), h("span", { class: "tile-pct", "data-pct": "" })),
       h("div", { class: "tile-count", "data-count": "" }),
       h("div", { class: "tile-name" }, h("i", { class: "dot", "aria-hidden": "true" }), c.name,
         c.inTotal ? null : h("span", { class: "tag", text: roleTag[core.cellRole(c)] })))));
@@ -683,16 +688,32 @@ function syncEntry() {
   if (!e) return;
   e.sampleId = s.sampleId || "";
   e.wbc = s.wbc ?? null;
+  e.rbc = s.rbc ?? null;
   store.saveHistory(state.history);
 }
 
+const isMarrowProfile = (p) => p.id.startsWith("marrow") || p.cells.some((c) => c.id === "ery_early" || c.id === "ery_late");
+
+/** A history entry prepared for CSV: unit, decimals and the recorded morphology rows. */
+function csvEntry(e) {
+  return { ...e, unit: unitOf(e), decimals: decimalsOf(e), morphology: recorded(e.morph, t).map((r) => ({ name: r.name, grade: r.grade })) };
+}
+
 function renderResults(entry, live) {
-  const unit = unitOf(entry);
-  const dec = decimalsOf(entry);
+  const measure = entry.profile.measure || "wbc";
+  const base = () => core.absoluteBase(entry.profile, { ...entry, unit: unitOf(entry), decimals: decimalsOf(entry) });
+  const { unit, decimals: dec } = base();
+  const showMorph = state.settings.morphology !== false && !isMarrowProfile(entry.profile);
+  if (!entry.morph) entry.morph = {};
   const wrap = h("section", { class: "results sec", "aria-label": t("Results") });
   const fmtAbs = (v) => (v === null ? "" : v.toFixed(dec));
+  const save = (fields) => {
+    if (live) { Object.assign(state.session, fields); store.saveSession(state.session); }
+    store.saveHistory(state.history);
+  };
+
   const draw = () => {
-    const res = core.results(entry.profile, entry.counts, entry.wbc, dec);
+    const res = core.results(entry.profile, entry.counts, base().w, dec);
     const rows = res.rows;
     const table = h("table", { class: "table" },
       h("thead", {}, h("tr", {}, h("th", { text: t("Cell") }), h("th", { class: "num", text: t("Count") }), h("th", { class: "num", text: "%" }), h("th", { class: "num", text: unit }))),
@@ -708,11 +729,38 @@ function renderResults(entry, live) {
           h("td", { text: r.name }), h("td", { class: "num", text: r.count }), h("td", { class: "num", text: `${r.per100.toFixed(1)}/100` }), h("td", {})))));
     const meta = h("p", { class: "muted" },
       `${entry.profile.name} · ${new Date(entry.finishedAt).toLocaleString()}`,
-      entry.finishedEarly ? " · stopped early" : "");
+      entry.finishedEarly ? ` · ${t("stopped early")}` : "",
+      measure === "rbc" && entry.rbc ? ` · RBC ${entry.rbc} ×10¹²/L` : "");
     const corrected = res.correctedWbc !== null
       ? h("div", { class: "callout" }, h("span", { text: t("NRBC-corrected WBC") }), h("strong", { text: `${res.correctedWbc.toFixed(dec)} ${unit}` }))
       : null;
-    return [meta, corrected, table, trainingSection()];
+    return [meta, corrected, table, morphSection(), trainingSection()];
+  };
+
+  // Red cell and platelet checklist (morphology.js): click to grade; the summary line is what prints.
+  const setMorph = (id) => {
+    const next = nextGrade(id, entry.morph[id]);
+    if (next) entry.morph[id] = next; else delete entry.morph[id];
+    save({ morph: { ...entry.morph } });
+    redraw();
+  };
+  const morphSection = () => {
+    if (!showMorph) return null;
+    const lines = morphologyLines(entry.morph, t);
+    const gradeText = (g) => (/^\d\+$/.test(g) ? g : t(g));
+    return h("div", { class: `morph ${lines.length ? "" : "noprint"}` },
+      h("h3", { text: t("Red cell and platelet morphology") }),
+      h("p", { class: "muted small noprint", text: t("Click a finding to grade it: 2+ moderate, 3+ many (ICSH 2015). Click again to change or clear it. Hover to see the percentages.") }),
+      MORPH_GROUPS.map(([g, title]) => h("div", { class: "morphgroup noprint" },
+        h("div", { class: "eyebrow", text: t(title) }),
+        h("div", { class: "toolbar wrap" }, FINDINGS.filter((f) => f.group === g).map((f) => {
+          const grade = entry.morph[f.id];
+          return h("button", {
+            type: "button", class: `chipbtn morphchip ${grade ? "on" : ""}`, "aria-pressed": String(!!grade),
+            title: f.hint ? `${t(f.name)} · ${f.hint}` : t(f.name), onclick: () => setMorph(f.id),
+          }, t(f.name), grade ? h("strong", { text: ` ${gradeText(grade)}` }) : null);
+        })))),
+      lines.length ? h("div", { class: "morphsummary" }, lines.map((l) => h("p", { text: l }))) : null);
   };
 
   // Training aid (interpret.js): collapsed by default, never printed, copied or exported.
@@ -720,7 +768,7 @@ function renderResults(entry, live) {
   const LEVELS = { urgent: "Urgent review", abnormal: "Abnormal", info: "Note" };
   const trainingSection = () => {
     if (state.settings.training === false) return null;
-    const r = interpret(entry.profile, entry.counts, entry.wbc, unit, t);
+    const r = interpret(entry.profile, entry.counts, entry.wbc, unitOf(entry), t, { rbc: entry.rbc, morph: showMorph ? entry.morph : null });
     const box = h("details", { class: "training noprint", open: trainingOpen, ontoggle: (e) => { trainingOpen = e.currentTarget.open; } },
       h("summary", { onclick: (e) => { trainingOpen = !e.currentTarget.parentElement.open; } }, h("span", { text: t("Training: possible interpretation") }), h("span", { class: "tag", text: t("training only") })),
       h("p", { class: "notice", text: t("For training only. This is not a diagnosis and must not be used for patient care or in reports. A differential count alone cannot establish a diagnosis: that needs the clinical picture, the full blood count, expert morphology and, where indicated, flow cytometry, genetics and histology.") }),
@@ -736,14 +784,12 @@ function renderResults(entry, live) {
 
   const body = h("div", {});
   const redraw = () => body.replaceChildren(...draw().filter(Boolean));
-  const wbcInput = h("input", {
-    type: "number", min: "0", step: "any", inputmode: "decimal", class: "wbc", placeholder: t("WBC"),
-    "aria-label": t("WBC in {unit}", { unit }), value: entry.wbc ?? "",
+  const numberInput = (field, placeholder, label) => h("input", {
+    type: "number", min: "0", step: "any", inputmode: "decimal", class: "wbc", placeholder, "aria-label": label, value: entry[field] ?? "",
     oninput: (e) => {
       const v = parseFloat(e.target.value);
-      entry.wbc = Number.isFinite(v) && v > 0 ? v : null;
-      if (live) { state.session.wbc = entry.wbc; store.saveSession(state.session); }
-      store.saveHistory(state.history);
+      entry[field] = Number.isFinite(v) && v > 0 ? v : null;
+      save({ [field]: entry[field] });
       redraw();
     },
   });
@@ -751,27 +797,38 @@ function renderResults(entry, live) {
     type: "text", maxlength: "40", value: entry.sampleId || "", placeholder: t("Sample ID"), "aria-label": t("Sample ID"),
     oninput: (e) => { entry.sampleId = e.target.value.slice(0, 40); store.saveHistory(state.history); },
   });
-  const units = core.WBC_UNITS.includes(unit) ? core.WBC_UNITS : [unit, ...core.WBC_UNITS];
-  const unitPicker = h("select", {
-    class: "unitpick", "aria-label": t("WBC unit"), title: t("WBC unit"),
-    onchange: (e) => {
-      entry.unit = e.target.value;
-      state.settings.wbcUnit = e.target.value;
-      saveSettings();
-      store.saveHistory(state.history);
-      if (live) renderCount(); else renderHistory();
-    },
-  }, units.map((u) => h("option", { value: u, selected: u === unit, text: u })));
-  const metaText = () => ({ profileName: entry.profile.name, sampleId: entry.sampleId, finishedAt: entry.finishedAt, finishedEarly: entry.finishedEarly, limit: entry.profile.limit, unit, decimals: dec });
+  let baseField = null;
+  if (measure === "wbc") {
+    const units = core.WBC_UNITS.includes(unit) ? core.WBC_UNITS : [unit, ...core.WBC_UNITS];
+    const unitPicker = h("select", {
+      class: "unitpick", "aria-label": t("WBC unit"), title: t("WBC unit"),
+      onchange: (e) => {
+        entry.unit = e.target.value;
+        state.settings.wbcUnit = e.target.value;
+        saveSettings();
+        store.saveHistory(state.history);
+        if (live) renderCount(); else renderHistory();
+      },
+    }, units.map((u) => h("option", { value: u, selected: u === unit, text: u })));
+    baseField = h("label", { class: "inline-field" }, numberInput("wbc", t("WBC"), t("WBC in {unit}", { unit })), unitPicker);
+  } else if (measure === "rbc") {
+    baseField = h("label", { class: "inline-field" }, numberInput("rbc", "RBC", t("RBC count in {unit}", { unit: "×10¹²/L" })), h("span", { class: "unit", text: "×10¹²/L" }));
+  }
+  const report = () => core.reportText({
+    profileName: entry.profile.name, sampleId: entry.sampleId, finishedAt: entry.finishedAt, finishedEarly: entry.finishedEarly,
+    limit: entry.profile.limit, unit, decimals: dec,
+    baseText: measure === "rbc" && entry.rbc ? `RBC: ${entry.rbc} ×10¹²/L` : "",
+    extraLines: showMorph ? morphologyLines(entry.morph, t) : [],
+  }, core.results(entry.profile, entry.counts, base().w, dec), t);
 
   wrap.append(
     h("header", { class: "sec-head row-between" },
       h("h2", { text: entry.sampleId ? `${t("Results")} · ${entry.sampleId}` : t("Results") }),
       h("div", { class: "toolbar noprint" },
         sampleInput,
-        h("label", { class: "inline-field" }, wbcInput, unitPicker),
-        h("button", { class: "ghost", onclick: () => copyText(core.reportText(metaText(), core.results(entry.profile, entry.counts, entry.wbc, dec), t)), text: t("Copy") }),
-        h("button", { class: "ghost", onclick: () => download(`cellcount-${(entry.sampleId || "result").replace(/[^\w-]+/g, "_")}.csv`, "text/csv", core.reportCsv([{ ...entry, unit, decimals: dec }])), text: t("CSV") }),
+        baseField,
+        h("button", { class: "ghost", onclick: () => copyText(report()), text: t("Copy") }),
+        h("button", { class: "ghost", onclick: () => download(`cellcount-${(entry.sampleId || "result").replace(/[^\w-]+/g, "_")}.csv`, "text/csv", core.reportCsv([csvEntry(entry)])), text: t("CSV") }),
         h("button", { class: "ghost", onclick: () => window.print(), text: t("Print") }))),
     body);
   redraw();
@@ -857,10 +914,10 @@ function importProfiles(file) {
 
 function keyButton(code, target) {
   const cap = state.capture;
-  const capturing = !!cap && cap.cell === target.cell && cap.undo === target.undo;
+  const capturing = !!cap && cap.cell === target.cell && cap.undo === target.undo && !!cap.alt === !!target.alt;
   return h("button", {
     type: "button",
-    class: `keybtn ${capturing ? "capturing" : ""} ${code ? "" : "missing"}`,
+    class: `keybtn ${capturing ? "capturing" : ""} ${code || target.alt ? "" : "missing"}`,
     title: capturing ? t("Press the key now (Esc cancels)") : t("Click, then press a key"),
     "aria-label": capturing ? t("Press the key to assign, Esc to cancel") : t("Key {key}. Click to change", { key: core.keyLabel(code) }),
     onclick: () => {
@@ -912,6 +969,7 @@ function renderCellsPanel() {
       type: "number", class: "num-input", min: "1", max: String(core.MAX_LIMIT), placeholder: t("none"), value: d.limit ?? "", "aria-label": t("Total limit"),
       oninput: later((e) => { d.limit = e.target.value === "" ? null : Number(e.target.value); }),
     })),
+    srow(t("Absolute counts from"), t("WBC for a leukocyte differential, RBC for reticulocytes, or none for percentages only."), seg([["wbc", "WBC"], ["rbc", "RBC"], ["none", t("None")]], d.measure || "wbc", (v) => { d.measure = v; commitDraft(); renderSettings(); }, t("Absolute counts from"))),
     h("details", { class: "more" }, h("summary", { text: t("Manage profiles") }),
       h("div", { class: "toolbar wrap" },
         h("button", { class: "ghost", onclick: () => { const p = { ...core.normalizeProfile(clone(d)), name: core.uniqueName(t("Copy of {name}", { name: d.name }).slice(0, 76), state.profiles) }; p.id = uniqueId(`${d.id}_copy`); addProfile(p); toast(t("Copy created")); }, text: t("Duplicate") }),
@@ -956,6 +1014,11 @@ function renderCellsPanel() {
     return [row, h("div", { class: "cellmore" },
       h("label", { class: "inline-field" }, h("span", { text: t("Own limit") }),
         h("input", { type: "number", class: "num-input", min: "1", placeholder: t("none"), value: c.limit ?? "", oninput: later((e) => { c.limit = e.target.value === "" ? null : Number(e.target.value); }) })),
+      h("span", { class: "inline-field", title: t("An extra key that counts several cells with one press, for example 10 red cells.") }, h("span", { text: t("Second key") }),
+        keyButton(c.altKey, { cell: c.id, alt: true }),
+        h("span", { text: "×" }),
+        h("input", { type: "number", class: "num-input step", min: "2", max: "1000", value: c.altStep || 10, "aria-label": t("Cells per press"), oninput: later((e) => { c.altStep = Number(e.target.value) || 10; }) }),
+        c.altKey ? h("button", { class: "icon", type: "button", title: t("Remove"), "aria-label": t("Remove the second key"), onclick: now(() => { c.altKey = ""; }), text: "✕" }) : null),
       h("label", { class: "inline-field", title: t("Used by Test keys, and by key clicks when \"Tone per cell\" is on.") }, h("span", { text: t("Tone") }),
         h("select", { onchange: (e) => { c.tone = e.target.value === "" ? null : Number(e.target.value); commitDraft(); preview(() => cellTone(state.draft, c.id)); } },
           h("option", { value: "", selected: c.tone === null || c.tone === undefined, text: `${t("Auto")} (${toneName(i % TONE_COUNT)})` }),
@@ -1180,6 +1243,7 @@ function renderResultsPanel() {
     srow(t("Or type your own unit"), null, custom),
     srow(t("Decimals"), t("For absolute counts and the corrected WBC."), seg([[0, "0"], [1, "1"], [2, "2"], [3, "3"]], dec, (v) => set("wbcDecimals", v), t("Decimals"))),
     h("p", { class: "example", text: t("Example: WBC {wbc} {unit}, neutrophils 60% → {abs} {unit}", { wbc, unit, abs: (wbc * 0.6).toFixed(dec) }) }),
+    srow(t("Morphology checklist under results"), t("Red cell and platelet findings to click after a count (not shown for bone marrow profiles)."), toggle(s.morphology !== false, (v) => set("morphology", v), t("Morphology checklist under results"))),
     srow(t("Training interpretation under results"), t("A collapsed section listing what the findings may suggest. For learning only; never part of copied, exported or printed results."), toggle(s.training !== false, (v) => set("training", v), t("Training interpretation under results"))),
     h("p", { class: "sec-foot", text: t("Finished results keep the unit they were counted with. You can also change the unit next to the WBC box in a result.") }))];
 }
@@ -1263,7 +1327,7 @@ function renderHistory() {
     h("header", { class: "sec-head row-between" },
       h("div", {}, h("h2", { text: t("Results") }), h("p", { class: "sec-desc", text: t("Finished counts on this computer (latest {n}). Copy them into your lab system.", { n: store.HISTORY_MAX }) })),
       h("div", { class: "toolbar" },
-        h("button", { class: "ghost", disabled: !items.length, onclick: () => download(`cellcounter-results-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv", core.reportCsv(items.map((e) => ({ ...e, unit: unitOf(e), decimals: decimalsOf(e) })))), text: t("Export CSV") }),
+        h("button", { class: "ghost", disabled: !items.length, onclick: () => download(`cellcounter-results-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv", core.reportCsv(items.map(csvEntry))), text: t("Export CSV") }),
         h("button", { class: "ghost danger", disabled: !items.length, onclick: () => { if (confirm(t("Delete all {n} results from this computer? This cannot be undone.", { n: items.length }))) { state.history = []; store.saveHistory([]); renderHistory(); } }, text: t("Delete all") }))),
     items.length
       ? h("div", { class: "scrollx" }, h("table", { class: "table hover" },
@@ -1325,7 +1389,7 @@ function renderHelp() {
       ...para("These are the keys of the profile you use now. Change them in Settings → Cells & keys."),
       h("div", { class: "scrollx" }, h("table", { class: "table" },
         h("tbody", {},
-          p.cells.map((c) => h("tr", {}, h("td", {}, h("kbd", { text: core.keyLabel(c.key) })), h("td", { text: c.name }), h("td", { class: "muted", text: { total: "", extra: t("extra /100"), nrbc: "NRBC" }[core.cellRole(c)] }))),
+          p.cells.map((c) => h("tr", {}, h("td", {}, h("kbd", { text: core.keyLabel(c.key) }), c.altKey ? h("kbd", { text: `${core.keyLabel(c.altKey)} ×${c.altStep}` }) : null), h("td", { text: c.name }), h("td", { class: "muted", text: { total: "", extra: t("extra /100"), nrbc: "NRBC" }[core.cellRole(c)] }))),
           h("tr", {}, h("td", {}, p.undoKeys.map((k) => h("kbd", { text: core.keyLabel(k) }))), h("td", { text: t("Undo last cell") }), h("td", {})))))]],
     ["sounds", "What the sounds mean", () => [
       ...para("Click ▶ to hear a sound."),
@@ -1343,6 +1407,8 @@ function renderHelp() {
       "When the count is complete, a table appears under the cells: how many of each cell type, and the percentage.",
       "Type the white blood cell count (WBC) from the analyser into the WBC box. The app then shows the absolute number of each cell type, in the same unit. The unit (for example ×10⁹/L or ×10⁶/L) can be changed right next to the box.",
       "If you counted nucleated red blood cells (NRBC), the app also shows the NRBC-corrected WBC.",
+      "Under the table of a blood film count is the red cell and platelet checklist. Click a finding, for example Target cells, Schistocytes, Platelet clumps or Giant platelets, to grade it 2+ or 3+ (schistocytes also 1+; some findings are only \"present\"). Click again to change or clear it. What you record is added to Copy, CSV and Print.",
+      "Two more profiles count per 1000 red cells: the schistocyte count and the reticulocyte count. One key counts one red cell, a second key counts 10 red cells at once, and another key counts the schistocyte or reticulocyte. For reticulocytes, enter the RBC count to get the absolute number. Add these profiles in Settings → Cells & keys → Manage profiles → Add preset.",
       "Under the table is a closed section \"Training: possible interpretation\". Open it to read what the findings may suggest and which tests usually follow. It is for learning only: it is not a diagnosis, and it is never copied, exported or printed. It can be switched off in Settings → Results.",
       "Below the cell rows come the sum rows, for example Total neutrophils (segmented + band), Total lymphocytes (with reactive lymphocytes) and Immature granulocytes (promyelocytes + myelocytes + metamyelocytes). The bone marrow profile also shows the granulocytic and erythroid series and the M:E ratio. The same totals are shown live under the progress bar while you count.",
       "Copy copies the result as text, to paste into the laboratory system. CSV saves a file for Excel. Print prints the result.",
@@ -1356,6 +1422,7 @@ function renderHelp() {
         "Counted as: \"Total\" counts toward the limit (the normal white cells). \"Extra /100\" is counted separately and shown per 100 cells, for example smudge cells. \"NRBC\" is like Extra and is also used for the corrected WBC.",
         "The ⋯ button at the end of a row opens more options: the cell type's own limit, its click tone, moving it up or down, or removing it.",
         "\"+ Add cell type\" adds a new row: press its key, then type its name.",
+        "Second key (under ⋯): an extra key for the same cell type that counts several at once, for example 10 red cells per press.",
         "\"Test keys\": press any key to see and hear what it does. Nothing is counted. Press Esc to stop.",
         "Sum rows in the results: give a row a name and tick the cell types to add up. Only cell types counted in the total can be added. With two or more sum rows you can also add a ratio, such as the M:E ratio.",
         "Undo: the keys that remove the last cell (Backspace and Num − at first).",

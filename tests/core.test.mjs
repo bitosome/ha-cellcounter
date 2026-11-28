@@ -119,7 +119,7 @@ test("CSV neutralises spreadsheet formulas and quotes separators", () => {
   const r = press(p, core.newSession(p), "Numpad7", 100);
   const csv = core.reportCsv([{ profile: p, counts: r.session.counts, finishedAt: 0, sampleId: "=HYPERLINK(1,2)", wbc: null }]);
   assert.match(csv, /"'=HYPERLINK\(1,2\)"/);
-  assert.equal(csv.split("\r\n")[0].split(",").length, 15);
+  assert.equal(csv.split("\r\n")[0].split(",").length, 16);
 });
 
 test("key labels and distinct cell pitches", () => {
@@ -265,7 +265,7 @@ test("sum rows: total neutrophils, total lymphocytes and IG next to the cells", 
   const txt = core.reportText({ profileName: p.name }, res);
   assert.match(txt, /Total neutrophils\s+56\s+56\.0 %/);
   const csv = core.reportCsv([{ profile: p, counts: s.counts, finishedAt: 0 }]);
-  assert.match(csv, /Total neutrophils,56,56,,.*,sum\r\n/);
+  assert.match(csv, /Total neutrophils,56,56,,.*,sum,\r\n/);
 });
 
 test("bone marrow: myeloid and erythroid series and the M:E ratio", () => {
@@ -328,4 +328,55 @@ test("short key labels; older default short names switch over, typed ones stay",
   });
   assert.deepEqual(old.cells.map((c) => c.abbr), ["S", "Mü", "Lümf", "Seg"]);
   assert.deepEqual(core.normalizeProfile(old).cells.map((c) => c.abbr), ["S", "Mü", "Lümf", "Seg"], "stable");
+});
+
+test("second key counts several at once; undo removes the same amount; sounds are not skipped", () => {
+  const p = core.presetProfiles("en").find((x) => x.id === "retic1000");
+  assert.deepEqual(core.validateProfile(p), []);
+  assert.equal(p.measure, "rbc");
+  assert.deepEqual(core.keyAction(p, "NumpadDecimal"), { cell: p.cells[0], step: 10 });
+  let s = core.newSession(p);
+  const press = (code) => { const r = core.handleKey(p, s, code, 1); s = r.session; return r.events.map((e) => e.type); };
+  for (let i = 0; i < 9; i++) press("NumpadDecimal");          // 90
+  for (let i = 0; i < 5; i++) press("Numpad0");                // 95
+  assert.deepEqual(press("NumpadDecimal"), ["count", "milestone"], "95 → 105 crosses 100");
+  assert.equal(core.totalOf(p, s.counts), 105);
+  press("NumpadEnter");                                          // 1 reticulocyte
+  press("Backspace");
+  assert.equal(s.counts.retic, 0);
+  press("Backspace");
+  assert.equal(s.counts.rbc, 95, "undo removes the 10");
+  for (let i = 0; i < 90; i++) press("NumpadDecimal");         // 995
+  assert.deepEqual(press("NumpadDecimal"), ["count", "complete"], "995 → 1005 completes");
+  assert.equal(core.totalOf(p, s.counts), 1005);
+  assert.equal(press("Numpad0")[0], "rejected");
+});
+
+test("assigning a second key swaps like any other key", () => {
+  const p = wbc();
+  let r = core.assignKey(p, { cell: "neut", alt: true }, "KeyQ");
+  assert.equal(r.profile.cells[0].altKey, "KeyQ");
+  assert.equal(r.moved, null);
+  r = core.assignKey(r.profile, { cell: "band" }, "KeyQ");
+  assert.equal(r.profile.cells[1].key, "KeyQ");
+  assert.equal(r.profile.cells[0].altKey, "Numpad8", "the second key took the other key");
+  const dup = wbc(); dup.cells[0].altKey = dup.cells[1].key;
+  assert.match(core.validateProfile(dup).join(), /assigned to both/);
+});
+
+test("absolute base: WBC, RBC (reticulocytes) or none", () => {
+  const presets = core.presetProfiles("en");
+  const retic = presets.find((x) => x.id === "retic1000");
+  const counts = { rbc: 985, retic: 15 };
+  const base = core.absoluteBase(retic, { rbc: 4.5 });
+  assert.deepEqual([base.w, base.unit, base.decimals], [4500, "×10⁹/L", 0]);
+  const res = core.results(retic, counts, base.w, base.decimals);
+  assert.equal(res.rows.find((r) => r.id === "retic").pct, 1.5);
+  assert.equal(res.rows.find((r) => r.id === "retic").absolute, 68);
+  assert.equal(core.absoluteBase(presets.find((x) => x.id === "schisto1000"), { wbc: 5 }).w, null);
+  assert.equal(core.absoluteBase(presets[0], { wbc: 7, unit: "/µL", decimals: 0 }).unit, "/µL");
+  const csv = core.reportCsv([{ profile: retic, counts, finishedAt: 0, rbc: 4.5, morphology: [{ name: "Polychromasia", grade: "2+" }] }]).split("\r\n");
+  assert.match(csv[2], /Reticulocyte,15,1\.5,,68,1000,1000,,,×10⁹\/L,no,cell,4\.5$/);
+  assert.match(csv[3], /Polychromasia,2\+,.*,morphology,4\.5$/);
+  assert.equal(core.presetProfiles("et").find((x) => x.id === "schisto1000").cells[1].name, "Skistotsüüt");
 });

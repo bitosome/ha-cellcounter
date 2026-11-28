@@ -92,6 +92,25 @@ adds the granulocytic (myeloid) series, the erythroid precursors and the **M:E r
 in Settings → Cells & keys → Sum rows in the results; only cell types counted in the total can be
 added up.
 
+## Red cells and platelets
+
+**Morphology checklist.** Under the results of a blood film count (not bone marrow) is a list of
+red cell and platelet findings. Click a finding to grade it, click again to change or clear it;
+hovering shows the percentage bands. Grading follows the ICSH 2015 recommendations: 2+ (moderate)
+and 3+ (many), schistocytes also 1+, and rouleaux, agglutination, platelet clumps, satellitism and
+hypogranular platelets as "present"; the platelet estimate is decreased / normal / increased.
+What is recorded appears as a summary line, in Copy, in CSV (rows with `row_type` `morphology`)
+and in Print. Switch the checklist off in Settings → Results.
+
+**Counts per 1000 red cells.** Two profiles, *Schistocyte count (1000 RBC)* and *Reticulocyte count
+(1000 RBC)*: `Num 0` counts one red cell, `Num .` counts ten at once, `Num Enter` counts the
+schistocyte or reticulocyte. The result is the percentage of all red cells counted. For
+reticulocytes, enter the RBC count (×10¹²/L) to get the absolute count in ×10⁹/L. Existing
+accounts add these profiles with Settings → Cells & keys → Manage profiles → Add preset.
+
+Any cell type can get such a **second key** (⋯ in its row) that counts several per press, and
+each profile sets **Absolute counts from**: WBC, RBC or none.
+
 ## Training interpretation
 
 Under the result table is a collapsed section **Training: possible interpretation**. It applies

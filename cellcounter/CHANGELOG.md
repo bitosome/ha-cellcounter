@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0
+
+- Red cell and platelet morphology checklist under the results of blood film counts: click a
+  finding to grade it (ICSH 2015: 2+/3+, schistocytes also 1+, some "present"). 22 red cell
+  findings and platelets (estimate, clumps, giant platelets, satellitism, hypogranular). Recorded
+  findings are added to Copy, CSV (`row_type` morphology) and Print, and can be switched off in
+  Settings → Results.
+- New profiles: Schistocyte count (1000 RBC) and Reticulocyte count (1000 RBC). Existing accounts
+  add them with Settings → Cells & keys → Manage profiles → Add preset.
+- A cell type can have a second key that counts several at once (e.g. 10 red cells); undo removes
+  the same amount and count sounds are not skipped.
+- Profiles have "Absolute counts from": WBC, RBC (reticulocytes, ×10⁹/L from RBC ×10¹²/L) or none.
+- Training interpretation covers the morphology checklist, schistocyte percentage and
+  reticulocytes.
+
 ## 0.6.0
 
 - Training aid under the results: a collapsed section "Training: possible interpretation" that

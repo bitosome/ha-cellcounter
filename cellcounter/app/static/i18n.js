@@ -417,6 +417,97 @@ const ET = {
     "Blaste alla 5%, plasmarakke alla 5% ja M:E suhe tüüpilises vahemikus. Rakulisust, megakarüotsüüte, düsplaasiat ja rauavarusid tuleb hinnata preparaatidelt.",
   "Precision: with {n} cells counted, a cell type found at 5% has a 95% range of about {lo}–{hi}% (Rümke). Count more cells when a result is close to a decision limit.":
     "Täpsus: {n} loendatud raku korral on 5% osakaaluga rakutüübi 95% usaldusvahemik umbes {lo}–{hi}% (Rümke). Loenda rohkem rakke, kui tulemus on otsustuspiiri lähedal.",
+  // red cells and platelets (0.7)
+  "Red cells": "Erütrotsüüdid", "Platelets": "Trombotsüüdid", "present": "esineb", "decreased": "vähenenud", "normal": "normaalne", "increased": "suurenenud",
+  "Anisocytosis": "Anisotsütoos", "Microcytes": "Mikrotsüüdid", "Macrocytes": "Makrotsüüdid", "Oval macrocytes": "Ovaalsed makrotsüüdid",
+  "Hypochromic cells": "Hüpokroomsed rakud", "Polychromasia": "Polükromaasia", "Schistocytes": "Skistotsüüdid", "Spherocytes": "Sferotsüüdid",
+  "Target cells": "Märklaudrakud", "Teardrop cells": "Pisarakujulised rakud", "Elliptocytes / ovalocytes": "Elliptotsüüdid / ovalotsüüdid", "Sickle cells": "Sirprakud",
+  "Acanthocytes": "Akantotsüüdid", "Echinocytes": "Ehhinotsüüdid", "Stomatocytes": "Stomatotsüüdid", "Bite / blister cells": "Hammustus- / villrakud",
+  "Irregularly contracted cells": "Ebakorrapäraselt kontraheerunud rakud", "Basophilic stippling": "Basofiilne täpilisus", "Howell–Jolly bodies": "Howelli–Jolly kehakesed",
+  "Pappenheimer bodies": "Pappenheimeri kehakesed", "Rouleaux": "Mündirullid", "Agglutination": "Aglutinatsioon", "Platelet estimate": "Trombotsüütide hinnang",
+  "Platelet clumps": "Trombotsüütide agregaadid", "Giant platelets": "Hiidtrombotsüüdid", "Platelet satellitism": "Trombotsüütide satellitism", "Hypogranular platelets": "Hüpogranulaarsed trombotsüüdid",
+  "Red cell and platelet morphology": "Erütrotsüütide ja trombotsüütide morfoloogia",
+  "Click a finding to grade it: 2+ moderate, 3+ many (ICSH 2015). Click again to change or clear it. Hover to see the percentages.":
+    "Klõpsa leiul, et seda hinnata: 2+ mõõdukalt, 3+ palju (ICSH 2015). Klõpsa uuesti, et muuta või tühistada. Protsentide nägemiseks hoia kursorit leiu kohal.",
+  "RBC count in {unit}": "RBC ühikus {unit}", "Absolute counts from": "Absoluutarvude alus", "None": "Puudub",
+  "WBC for a leukocyte differential, RBC for reticulocytes, or none for percentages only.": "WBC leukogrammi jaoks, RBC retikulotsüütide jaoks või puudub, kui piisab protsentidest.",
+  "An extra key that counts several cells with one press, for example 10 red cells.": "Lisaklahv, mis loendab ühe vajutusega mitu rakku, näiteks 10 erütrotsüüti.",
+  "Second key": "Teine klahv", "Cells per press": "Rakke vajutuse kohta", "Remove the second key": "Eemalda teine klahv",
+  "Morphology checklist under results": "Morfoloogia kontroll-loend tulemuste all",
+  "Red cell and platelet findings to click after a count (not shown for bone marrow profiles).": "Erütrotsüütide ja trombotsüütide leiud, mida saab pärast loendust klõpsata (luuüdi profiilide puhul ei kuvata).",
+  "Second key (under ⋯): an extra key for the same cell type that counts several at once, for example 10 red cells per press.":
+    "Teine klahv (nupu ⋯ all): sama rakutüübi lisaklahv, mis loendab korraga mitu rakku, näiteks 10 erütrotsüüti ühe vajutusega.",
+  "Under the table of a blood film count is the red cell and platelet checklist. Click a finding, for example Target cells, Schistocytes, Platelet clumps or Giant platelets, to grade it 2+ or 3+ (schistocytes also 1+; some findings are only \"present\"). Click again to change or clear it. What you record is added to Copy, CSV and Print.":
+    "Vereäige loenduse tabeli all on erütrotsüütide ja trombotsüütide kontroll-loend. Klõpsa leiul, näiteks Märklaudrakud, Skistotsüüdid, Trombotsüütide agregaadid või Hiidtrombotsüüdid, et hinnata seda 2+ või 3+ (skistotsüüte ka 1+; mõne leiu puhul märgitakse ainult „esineb”). Klõpsa uuesti, et muuta või tühistada. Märgitu lisatakse kopeeritud tekstile, CSV-failile ja väljatrükile.",
+  "Two more profiles count per 1000 red cells: the schistocyte count and the reticulocyte count. One key counts one red cell, a second key counts 10 red cells at once, and another key counts the schistocyte or reticulocyte. For reticulocytes, enter the RBC count to get the absolute number. Add these profiles in Settings → Cells & keys → Manage profiles → Add preset.":
+    "Kaks lisaprofiili loendavad 1000 erütrotsüüdi kohta: skistotsüütide loendus ja retikulotsüütide loendus. Üks klahv loendab ühe erütrotsüüdi, teine klahv 10 erütrotsüüti korraga ning kolmas klahv skistotsüüdi või retikulotsüüdi. Retikulotsüütide absoluutarvu saamiseks sisesta RBC. Lisa need profiilid: Seaded → Rakud ja klahvid → Profiilide haldus → Lisa eelseadistus.",
+  "Schistocytes {pct}% (≥1%)": "Skistotsüüte {pct}% (≥1%)", "Schistocytes present ({pct}%, under 1%)": "Skistotsüüdid esinevad ({pct}%, alla 1%)",
+  "No schistocytes in {n} red cells": "{n} erütrotsüüdi hulgas skistotsüüte ei leitud",
+  "ICSH: schistocytes at 1% or more, when they are the main red cell abnormality, support thrombotic microangiopathy in adults. Urgent: platelet count, LDH, haptoglobin, bilirubin, creatinine, coagulation screen and a direct antiglobulin test. If TTP is possible, send ADAMTS13 before plasma exchange and treat as an emergency.":
+    "ICSH: kui skistotsüüte on 1% või rohkem ja need on peamine erütrotsüütide muutus, toetab see täiskasvanul trombootilist mikroangiopaatiat. Kiiresti: trombotsüütide arv, LDH, haptoglobiin, bilirubiin, kreatiniin, hüübimisanalüüsid ja otsene antiglobuliintest. Kui TTP on võimalik, saada ADAMTS13 analüüs enne plasmavahetust ja käsitle seisundit erakorralisena.",
+  "Small numbers occur with prosthetic heart valves, renal disease, pre-eclampsia, burns and in newborns; under 0.5% can be seen in healthy adults. Repeat and review if thrombotic microangiopathy is suspected.":
+    "Väikest hulka esineb südame klapiproteeside, neeruhaiguse, preeklampsia ja põletuste korral ning vastsündinutel; alla 0,5% võib leida ka tervetel täiskasvanutel. Trombootilise mikroangiopaatia kahtluse korral korda uuringut ja hinda uuesti.",
+  "This makes an active thrombotic microangiopathy less likely but does not exclude it. Repeat if clinical suspicion remains.":
+    "See muudab aktiivse trombootilise mikroangiopaatia vähem tõenäoliseks, kuid ei välista seda. Kliinilise kahtluse püsimisel korda uuringut.",
+  "Reticulocytosis ({value})": "Retikulotsütoos ({value})", "Low reticulocytes ({value})": "Retikulotsüüte vähe ({value})",
+  "Reticulocytes within the reference interval ({value})": "Retikulotsüüdid referentsvahemikus ({value})",
+  "The marrow is responding: haemolysis, recent bleeding, treatment of iron, B12 or folate deficiency, recovery after chemotherapy. Check haemoglobin, bilirubin, LDH, haptoglobin and the direct antiglobulin test.":
+    "Luuüdi reageerib: hemolüüs, hiljutine verejooks, raua-, B12-vitamiini või folaadipuuduse ravi, taastumine pärast keemiaravi. Kontrolli hemoglobiini, bilirubiini, LDH-d, haptoglobiini ja otsest antiglobuliintesti.",
+  "With anaemia this means too little red cell production: iron, B12 or folate deficiency, anaemia of chronic disease or kidney disease, marrow failure (aplastic anaemia, pure red cell aplasia, parvovirus B19), chemotherapy. Always read the result together with the haemoglobin.":
+    "Aneemia korral tähendab see erütrotsüütide ebapiisavat tootmist: raua-, B12-vitamiini või folaadipuudus, kroonilise haiguse või neeruhaiguse aneemia, luuüdi puudulikkus (aplastiline aneemia, puhas punaliblede aplaasia, parvoviirus B19), keemiaravi. Hinda tulemust alati koos hemoglobiiniga.",
+  "Adult interval 0.5–2.5%, about 50–100 ×10⁹/L (Dacie & Lewis). In an anaemic patient a normal count is an inadequate response.":
+    "Täiskasvanute vahemik 0,5–2,5%, umbes 50–100 ×10⁹/L (Dacie & Lewis). Aneemilisel patsiendil on normaalne arv ebapiisav vastus.",
+  "No RBC count entered: only the percentage was assessed. The absolute reticulocyte count (RBC × %) is preferred.":
+    "RBC on sisestamata: hinnati ainult protsenti. Eelistatud on retikulotsüütide absoluutarv (RBC × %).",
+  "Schistocytes with a low platelet estimate": "Skistotsüüdid koos vähenenud trombotsüütide hinnanguga",
+  "This combination means thrombotic microangiopathy (TTP, HUS) or DIC until proven otherwise: urgent clinical review.":
+    "See kombinatsioon tähendab trombootilist mikroangiopaatiat (TTP, HUS) või DIK-i, kuni pole tõestatud vastupidist: vajalik on kiire kliiniline hinnang.",
+  "Sickle cell disease (HbSS, HbSC, HbS/β-thalassaemia): confirm with haemoglobin analysis (HPLC or electrophoresis). Sickle cells are not seen in sickle cell trait.":
+    "Sirprakuline haigus (HbSS, HbSC, HbS/β-talasseemia): kinnita hemoglobiini analüüsiga (HPLC või elektroforees). Sirprakulise kandluse korral sirprakke ei näe.",
+  "Hereditary spherocytosis or autoimmune haemolytic anaemia (the direct antiglobulin test separates them); also burns, ABO-incompatible transfusion and Clostridium sepsis. Look for polychromasia.":
+    "Pärilik sferotsütoos või autoimmuunne hemolüütiline aneemia (neid eristab otsene antiglobuliintest); samuti põletused, ABO-sobimatu vereülekanne ja Clostridium'i sepsis. Otsi polükromaasiat.",
+  "Oxidative haemolysis: G6PD deficiency (test after the acute episode), oxidant drugs such as dapsone, unstable haemoglobins. A Heinz body preparation can help.":
+    "Oksüdatiivne hemolüüs: G6PD puudulikkus (määra pärast ägedat episoodi), oksüdeerivad ravimid, näiteks dapsoon, ebastabiilsed hemoglobiinid. Abi võib olla Heinzi kehakeste värvingust.",
+  "Primary myelofibrosis and other marrow infiltration (look for a leukoerythroblastic picture), thalassaemia, megaloblastic anaemia.":
+    "Primaarne müelofibroos ja muu luuüdi infiltratsioon (otsi leukoerütroblastset verepilti), talasseemia, megaloblastne aneemia.",
+  "Liver disease (obstructive jaundice), thalassaemia, haemoglobin C or E, iron deficiency, hyposplenism.":
+    "Maksahaigus (obstruktiivne ikterus), talasseemia, hemoglobiin C või E, rauapuudus, hüposplenism.",
+  "Hereditary elliptocytosis when numerous; pencil cells in iron deficiency; also thalassaemia and megaloblastic anaemia.":
+    "Rohkel esinemisel pärilik elliptotsütoos; rauapuuduse korral pliiatsrakud; samuti talasseemia ja megaloblastne aneemia.",
+  "Severe liver disease (spur cell anaemia), hyposplenism, abetalipoproteinaemia, neuroacanthocytosis, McLeod phenotype.":
+    "Raske maksahaigus (kannusrakuline aneemia), hüposplenism, abetalipoproteineemia, neuroakantotsütoos, McLeodi fenotüüp.",
+  "Often a storage or drying artefact: check a fresh film. True causes: uraemia, pyruvate kinase deficiency, liver disease.":
+    "Sageli säilitamise või kuivamise artefakt: kontrolli värsket äigepreparaati. Tõelised põhjused: ureemia, püruvaadi kinaasi puudulikkus, maksahaigus.",
+  "Alcohol and liver disease, hereditary stomatocytosis; a few can be an artefact.": "Alkohol ja maksahaigus, pärilik stomatotsütoos; üksikud võivad olla artefakt.",
+  "Iron deficiency (check ferritin), thalassaemia trait (red cell count, HbA2), anaemia of chronic disease, sideroblastic anaemia, lead poisoning.":
+    "Rauapuudus (kontrolli ferritiini), talasseemia kandlus (erütrotsüütide arv, HbA2), kroonilise haiguse aneemia, sideroblastne aneemia, pliimürgistus.",
+  "B12 or folate deficiency (oval macrocytes, hypersegmented neutrophils), alcohol, liver disease, hypothyroidism, MDS, drugs such as hydroxycarbamide and methotrexate, reticulocytosis.":
+    "B12-vitamiini või folaadi puudus (ovaalsed makrotsüüdid, hüpersegmenteeritud neutrofiilid), alkohol, maksahaigus, hüpotüreoos, MDS, ravimid nagu hüdroksükarbamiid ja metotreksaat, retikulotsütoos.",
+  "Non-specific variation in red cell size (raised RDW): iron, B12 or folate deficiency, recent transfusion, MDS.":
+    "Erütrotsüütide suuruse mittespetsiifiline varieeruvus (suurenenud RDW): raua-, B12-vitamiini või folaadipuudus, hiljutine vereülekanne, MDS.",
+  "Raised reticulocytes: haemolysis, bleeding or marrow recovery. A reticulocyte count measures it.":
+    "Retikulotsüütide arv on suurenenud: hemolüüs, verejooks või luuüdi taastumine. Seda mõõdab retikulotsüütide loendus.",
+  "Coarse stippling: lead poisoning, thalassaemia, MDS, pyrimidine 5′-nucleotidase deficiency, megaloblastic anaemia.":
+    "Jäme täpilisus: pliimürgistus, talasseemia, MDS, pürimidiin-5′-nukleotidaasi puudulikkus, megaloblastne aneemia.",
+  "Absent or poorly functioning spleen (splenectomy, coeliac disease, sickle cell disease); also megaloblastic and sideroblastic anaemia.":
+    "Põrn puudub või talitleb halvasti (splenektoomia, tsöliaakia, sirprakuline haigus); samuti megaloblastne ja sideroblastne aneemia.",
+  "Raised plasma proteins: myeloma and other paraproteins (serum protein electrophoresis), chronic inflammation, raised fibrinogen. Assess in the thin part of the film.":
+    "Plasmavalkude sisaldus on suurenenud: müeloom ja muud paraproteiinid (seerumi valkude elektroforees), krooniline põletik, suurenenud fibrinogeen. Hinda äigepreparaadi õhukeses osas.",
+  "Cold agglutinins (Mycoplasma, EBV, lymphoma): warm the sample to 37 °C and repeat. The analyser's MCV and MCHC are unreliable.":
+    "Külmaaglutiniinid (Mycoplasma, EBV, lümfoom): soojenda proov 37 °C-ni ja korda analüüsi. Analüsaatori MCV ja MCHC ei ole usaldusväärsed.",
+  "The analyser's platelet count is falsely low (pseudothrombocytopenia), usually EDTA-dependent and harmless. Check the film edges and tail, and repeat with a citrate or fresh sample before a low count is reported.":
+    "Analüsaatori trombotsüütide arv on ekslikult väike (pseudotrombotsütopeenia), enamasti EDTA-st sõltuv ja ohutu. Kontrolli äigepreparaadi servi ja lõpuosa ning korda analüüsi tsitraadi- või värske prooviga, enne kui väljastad väikese arvu.",
+  "Increased platelet turnover (immune thrombocytopenia), myeloproliferative neoplasms and MDS, or inherited macrothrombocytopenia (MYH9-related disease with Döhle-like inclusions, Bernard–Soulier syndrome). Analysers can undercount giant platelets.":
+    "Trombotsüütide kiirenenud käive (immuunne trombotsütopeenia), müeloproliferatiivsed kasvajad ja MDS või pärilik makrotrombotsütopeenia (MYH9-ga seotud haigus Döhle-sarnaste inklusioonidega, Bernard'i–Soulier' sündroom). Analüsaatorid võivad hiidtrombotsüüte alahinnata.",
+  "Seen in MDS and grey platelet syndrome; can also be an artefact of platelet activation in the tube.":
+    "Esineb MDS-i ja hallide trombotsüütide sündroomi korral; võib olla ka katsutis toimunud trombotsüütide aktivatsiooni artefakt.",
+  "Platelet estimate decreased": "Trombotsüütide hinnang vähenenud", "Platelet estimate increased": "Trombotsüütide hinnang suurenenud",
+  "First exclude clumps and a clotted sample. Then consider immune thrombocytopenia, drugs (including heparin), infection, DIC and thrombotic microangiopathy, liver disease and hypersplenism, marrow failure or infiltration.":
+    "Esmalt välista agregaadid ja hüübinud proov. Seejärel mõtle immuunsele trombotsütopeeniale, ravimitele (sh hepariin), infektsioonile, DIK-ile ja trombootilisele mikroangiopaatiale, maksahaigusele ja hüpersplenismile ning luuüdi puudulikkusele või infiltratsioonile.",
+  "Usually reactive: iron deficiency, infection, inflammation, bleeding, after splenectomy. If persistent without a cause, consider a myeloproliferative neoplasm (JAK2, CALR, MPL).":
+    "Enamasti reaktiivne: rauapuudus, infektsioon, põletik, verejooks, splenektoomia järgne seisund. Kui püsib ilma põhjuseta, mõtle müeloproliferatiivsele kasvajale (JAK2, CALR, MPL).",
+  "Morphology is taken from the checklist as recorded (ICSH 2015 grading); the percentages behind the grades are estimates.":
+    "Morfoloogia põhineb kontroll-loendis märgitul (ICSH 2015 astmed); astmete aluseks olevad protsendid on hinnangulised.",
   // validation (core.js)
   "The profile needs a name.": "Profiil vajab nime.", "The total limit must be a whole number from 1 to {max}, or empty for no limit.": "Koguarvu piir peab olema täisarv 1 kuni {max} või tühi (piiranguta).",
   "Add at least one cell type.": "Lisa vähemalt üks rakutüüp.", "At least one cell type must count toward the total.": "Vähemalt üks rakutüüp peab arvestuma koguarvu.",

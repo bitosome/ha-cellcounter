@@ -62,7 +62,7 @@ export const RESERVED_KEYS = new Set(["Tab", "Escape", "ShiftLeft", "ShiftRight"
 // ---------------------------------------------------------------- presets
 
 function cell(id, name, abbr, key, extra = {}) {
-  return { id, name, abbr, key, inTotal: true, nrbc: false, limit: null, color: null, tone: null, ...extra };
+  return { id, name, abbr, key, altKey: "", altStep: 10, inTotal: true, nrbc: false, limit: null, color: null, tone: null, ...extra };
 }
 
 function baseProfile(id, name, limit, cells, extra = {}) {
@@ -91,10 +91,12 @@ const PRESET_ET = {
   "Total neutrophils": "Neutrofiilid kokku", "Total lymphocytes": "Lümfotsüüdid kokku",
   "Immature granulocytes (IG)": "Ebaküpsed granulotsüüdid (IG)", "Granulocytic series (myeloid)": "Granulopoees (müeloidne rida)",
   "Erythroid precursors": "Erütropoees (erütroidsed eellased)", "M:E ratio": "M:E suhe",
+  "Schistocyte count (1000 RBC)": "Skistotsüütide loendus (1000 erütrotsüüti)", "Reticulocyte count (1000 RBC)": "Retikulotsüütide loendus (1000 erütrotsüüti)",
+  "Red cell": "Erütrotsüüt", Schistocyte: "Skistotsüüt", Reticulocyte: "Retikulotsüüt",
 };
 // Short key labels (mostly one letter, two where letters clash: Mo/Mü/Mt, Ba/Bl), so they fit
 // on keypad stickers. Estonian differs only where the word does.
-const PRESET_ABBR_ET = { Bd: "K", My: "Mü", Ee: "Ev", El: "Eh" };
+const PRESET_ABBR_ET = { Bd: "K", My: "Mü", Ee: "Ev", El: "Eh", Sc: "Sk" };
 
 // Default short names before 0.6 (English and Estonian) → the short labels, by cell id. Only
 // built-in cell types still using an old default are changed; anything typed by a user stays.
@@ -132,6 +134,8 @@ const MARROW_GROUPS = [
   { id: "erythroid", name: "Erythroid precursors", cells: ["ery_early", "ery_late"] },
   { id: "ig", name: "Immature granulocytes (IG)", cells: ["pro", "myelo", "meta"] },
 ];
+
+const RBC_MILESTONES = [{ every: 100, sound: "blip" }, { every: 500, sound: "double" }];
 
 function presetProfilesEn() {
   const wbc = [
@@ -173,6 +177,15 @@ function presetProfilesEn() {
       groups: MARROW_GROUPS,
       ratios: [{ id: "me", name: "M:E ratio", num: "myeloid", den: "erythroid" }],
     }),
+    // Per 1000 red cells: one key per cell, and a second key that counts 10 red cells at once.
+    baseProfile("schisto1000", "Schistocyte count (1000 RBC)", 1000, [
+      cell("rbc", "Red cell", "E", "Numpad0", { altKey: "NumpadDecimal", altStep: 10 }),
+      cell("schisto", "Schistocyte", "Sc", "NumpadEnter"),
+    ], { measure: "none", milestones: RBC_MILESTONES }),
+    baseProfile("retic1000", "Reticulocyte count (1000 RBC)", 1000, [
+      cell("rbc", "Red cell", "E", "Numpad0", { altKey: "NumpadDecimal", altStep: 10 }),
+      cell("retic", "Reticulocyte", "Rt", "NumpadEnter"),
+    ], { measure: "rbc", milestones: RBC_MILESTONES }),
   ];
 }
 
@@ -222,6 +235,8 @@ export function normalizeProfile(raw, index = 0) {
       name,
       abbr,
       key: str(o.key, 40),
+      altKey: str(o.altKey, 40),                       // optional second key that counts several at once
+      altStep: intOrNull(o.altStep, 2, 1000) || 10,    // how many the second key counts
       inTotal: o.inTotal !== false,
       nrbc: o.nrbc === true,
       limit: intOrNull(o.limit, 1, MAX_LIMIT),
@@ -270,6 +285,7 @@ export function normalizeProfile(raw, index = 0) {
   });
   return {
     id,
+    measure: ["wbc", "rbc", "none"].includes(p.measure) ? p.measure : "wbc", // what absolute counts are based on
     groups,
     ratios,
     name: str(p.name, 80) || `Profile ${index + 1}`,
@@ -311,6 +327,7 @@ export function validateProfile(p, tr = fill) {
     if (!c.name) errors.push(tr("Every cell type needs a name."));
     if (!c.key) errors.push(tr("{name} has no key assigned.", { name: c.name || tr("A cell") }));
     claim(c.key, c.name);
+    claim(c.altKey, `${c.name} ×${c.altStep}`);
     if (c.nrbc && c.inTotal) errors.push(tr("{name}: NRBC are reported per 100 WBC, so they must not count toward the total.", { name: c.name }));
     if (c.limit !== null && p.limit !== null && c.limit > p.limit) errors.push(tr("{name}: its own limit is above the total limit.", { name: c.name }));
   });
@@ -380,27 +397,26 @@ export function toneOf(profile, cellId) {
  */
 export function assignKey(profile, target, code) {
   const p = { ...profile, cells: profile.cells.map((c) => ({ ...c })), undoKeys: [...profile.undoKeys] };
-  const oldKey = target.cell !== undefined
-    ? (p.cells.find((c) => c.id === target.cell) || {}).key || ""
-    : p.undoKeys[target.undo] || "";
+  // Every place a key can live: a cell's key, a cell's second key, an undo slot.
+  const slots = [];
+  p.cells.forEach((c) => {
+    slots.push({ cell: c.id, alt: false, name: c.name, get: () => c.key, set: (v) => { c.key = v; } });
+    slots.push({ cell: c.id, alt: true, name: `${c.name} ×${c.altStep}`, get: () => c.altKey || "", set: (v) => { c.altKey = v; } });
+  });
+  p.undoKeys.forEach((k, i) => slots.push({ undo: i, name: "Undo", get: () => p.undoKeys[i] || "", set: (v) => { p.undoKeys[i] = v; } }));
+  const mine = target.cell !== undefined
+    ? slots.find((x) => x.cell === target.cell && x.alt === !!target.alt)
+    : slots.find((x) => x.undo === target.undo) || { name: "Undo", get: () => "", set: (v) => { p.undoKeys[target.undo] = v; } };
+  if (!mine) return { profile: p, moved: null };
+  const oldKey = mine.get();
   if (oldKey === code) return { profile: p, moved: null };
   let moved = null;
-  const other = p.cells.find((c) => c.key === code && c.id !== target.cell);
+  const other = slots.find((x) => x !== mine && x.get() === code);
   if (other) {
-    other.key = oldKey;
+    other.set(oldKey); // an emptied undo slot or second key is simply cleared
     moved = { name: other.name, to: oldKey };
   }
-  const u = p.undoKeys.findIndex((k, i) => k === code && i !== target.undo);
-  if (u >= 0) {
-    p.undoKeys[u] = oldKey; // an emptied undo slot is dropped by normalizeProfile
-    moved = { name: "Undo", to: oldKey };
-  }
-  if (target.cell !== undefined) {
-    const c = p.cells.find((x) => x.id === target.cell);
-    if (c) c.key = code;
-  } else {
-    p.undoKeys[target.undo] = code;
-  }
+  mine.set(code);
   return { profile: p, moved };
 }
 
@@ -452,13 +468,29 @@ export function cellForKey(profile, code) {
   return profile.cells.find((c) => c.key === code) || null;
 }
 
+/** What a key counts: { cell, step } for a cell's key (step 1) or its second key (step altStep), else null. */
+export function keyAction(profile, code) {
+  if (!code) return null;
+  const main = profile.cells.find((c) => c.key === code);
+  if (main) return { cell: main, step: 1 };
+  const alt = profile.cells.find((c) => c.altKey === code);
+  return alt ? { cell: alt, step: alt.altStep || 10 } : null;
+}
+
 /**
  * The count sound for this total. An "only at" rule for exactly this count wins;
  * otherwise, when several "every" rules match (50 and 100 at 100), the largest interval wins.
  */
 export function milestoneFor(milestones, total) {
-  if (total <= 0) return null;
-  const hits = milestones.filter((m) => (m.once ? total === m.every : m.every >= 2 && total % m.every === 0));
+  return milestoneBetween(milestones, total - 1, total);
+}
+
+/** The count sound when the total moves from `prev` to `total` (a key can count several at once). */
+export function milestoneBetween(milestones, prev, total) {
+  if (total <= 0 || total <= prev) return null;
+  const hits = milestones.filter((m) => (m.once
+    ? prev < m.every && m.every <= total
+    : m.every >= 2 && Math.floor(total / m.every) > Math.floor(prev / m.every)));
   hits.sort((a, b) => (b.once ? 1 : 0) - (a.once ? 1 : 0) || b.every - a.every);
   return hits[0] || null;
 }
@@ -485,7 +517,7 @@ export function soundSchedule(profile, upTo = 200) {
  * Count one cell. Returns the next session (the input is not changed) and the
  * events the interface turns into sound, speech and display.
  */
-export function countCell(profile, session, cellId, now = Date.now()) {
+export function countCell(profile, session, cellId, now = Date.now(), step = 1) {
   const cellDef = profile.cells.find((c) => c.id === cellId);
   if (!cellDef) return { session, events: [{ type: "unmapped" }] };
   if (session.finishedAt) return { session, events: [{ type: "rejected", reason: "complete", cellId }] };
@@ -493,31 +525,35 @@ export function countCell(profile, session, cellId, now = Date.now()) {
   if (cellDef.limit !== null && n >= cellDef.limit) {
     return { session, events: [{ type: "rejected", reason: "cellLimit", cellId }] };
   }
-  const counts = { ...session.counts, [cellId]: n + 1 };
-  const next = { ...session, counts, log: [...session.log, cellId] };
+  const before = totalOf(profile, session.counts);
+  const counts = { ...session.counts, [cellId]: n + step };
+  // The log remembers how many each press counted, so undo removes exactly that.
+  const next = { ...session, counts, log: [...session.log, step === 1 ? cellId : [cellId, step]] };
   const total = totalOf(profile, counts);
-  const events = [{ type: "count", cellId, n: n + 1, total, counted: cellDef.inTotal }];
+  const events = [{ type: "count", cellId, n: n + step, total, counted: cellDef.inTotal }];
   if (cellDef.inTotal) {
     if (profile.limit !== null && total >= profile.limit) {
       next.finishedAt = now;
       events.push({ type: "complete", total });
     } else {
-      const m = milestoneFor(profile.milestones, total);
+      const m = milestoneBetween(profile.milestones, before, total);
+      const warnAt = profile.limit !== null && profile.warnBefore > 0 ? profile.limit - profile.warnBefore : null;
       if (m) events.push({ type: "milestone", every: m.every, sound: m.sound, total });
-      else if (profile.limit !== null && profile.warnBefore > 0 && total === profile.limit - profile.warnBefore) {
-        events.push({ type: "warning", remaining: profile.warnBefore, total });
+      else if (warnAt !== null && before < warnAt && warnAt <= total) {
+        events.push({ type: "warning", remaining: profile.limit - total, total });
       }
     }
   }
-  if (cellDef.limit !== null && n + 1 === cellDef.limit) events.push({ type: "cellLimit", cellId });
+  if (cellDef.limit !== null && n < cellDef.limit && n + step >= cellDef.limit) events.push({ type: "cellLimit", cellId });
   return { session: next, events };
 }
 
 /** Remove the most recent count. Reopens a finished count. */
 export function undo(profile, session) {
   if (!session.log.length) return { session, events: [{ type: "rejected", reason: "empty" }] };
-  const cellId = session.log[session.log.length - 1];
-  const counts = { ...session.counts, [cellId]: Math.max(0, (session.counts[cellId] || 0) - 1) };
+  const last = session.log[session.log.length - 1];
+  const [cellId, step] = Array.isArray(last) ? last : [last, 1];
+  const counts = { ...session.counts, [cellId]: Math.max(0, (session.counts[cellId] || 0) - step) };
   const next = { ...session, counts, log: session.log.slice(0, -1), finishedAt: null, finishedEarly: false };
   return { session: next, events: [{ type: "undo", cellId, n: counts[cellId], total: totalOf(profile, counts) }] };
 }
@@ -531,8 +567,8 @@ export function finishEarly(session, now = Date.now()) {
 /** Process one key press. Codes that are neither a cell nor undo give `null`. */
 export function handleKey(profile, session, code, now = Date.now()) {
   if (profile.undoKeys.includes(code)) return undo(profile, session);
-  const c = cellForKey(profile, code);
-  if (c) return countCell(profile, session, c.id, now);
+  const a = keyAction(profile, code);
+  if (a) return countCell(profile, session, a.cell.id, now, a.step);
   return null;
 }
 
@@ -603,7 +639,7 @@ export function results(profile, counts, wbc = null, decimals = 2) {
 
 const fmt = (v) => (v === null || v === undefined ? "" : String(v));
 
-export function reportText({ profileName, sampleId, finishedAt, finishedEarly, limit, unit = DEFAULT_UNIT, decimals = 2 }, res, tr = fill) {
+export function reportText({ profileName, sampleId, finishedAt, finishedEarly, limit, unit = DEFAULT_UNIT, decimals = 2, baseText = "", extraLines = [] }, res, tr = fill) {
   const lines = [];
   const num = (v) => v.toFixed(decimals);
   lines.push(`${profileName}${sampleId ? ` — ${tr("sample")} ${sampleId}` : ""}`);
@@ -630,7 +666,10 @@ export function reportText({ profileName, sampleId, finishedAt, finishedEarly, l
     lines.push("");
     for (const r of extra) lines.push(`${r.name.padEnd(width)}  ${String(r.count).padStart(4)}  ${r.per100.toFixed(1).padStart(5)} /100 ${tr("counted")}`);
   }
-  if (res.wbc !== null) {
+  if (extraLines.length) lines.push("", ...extraLines);
+  if (baseText) {
+    lines.push("", baseText);
+  } else if (res.wbc !== null) {
     lines.push("");
     lines.push(`WBC: ${res.wbc} ${unit}`);
     if (res.correctedWbc !== null) lines.push(`${tr("NRBC-corrected WBC")}: ${num(res.correctedWbc)} ${unit}`);
@@ -645,18 +684,36 @@ const csvCell = (v) => {
   return /[",\n;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
+/**
+ * What a result's absolute counts are based on, from the profile's `measure`:
+ * "wbc" — the WBC in the chosen unit; "rbc" — the RBC count (×10¹²/L), giving ×10⁹/L
+ * (reticulocytes); "none" — percentages only.
+ */
+export function absoluteBase(profile, entry, fallbackUnit = DEFAULT_UNIT, fallbackDecimals = 2) {
+  if (profile.measure === "rbc") {
+    const rbc = Number.isFinite(entry.rbc) && entry.rbc > 0 ? entry.rbc : null;
+    return { measure: "rbc", w: rbc === null ? null : rbc * 1000, unit: "×10⁹/L", decimals: 0 };
+  }
+  if (profile.measure === "none") return { measure: "none", w: null, unit: "", decimals: 0 };
+  return { measure: "wbc", w: entry.wbc ?? null, unit: entry.unit || fallbackUnit, decimals: entry.decimals ?? fallbackDecimals };
+}
+
+/** CSV of finished counts. `e.morphology` may list [{ name, grade }] rows to include. */
 export function reportCsv(entries) {
-  const header = ["finished", "profile", "sample", "cell", "count", "percent", "per_100_counted", "absolute", "total", "limit", "wbc", "corrected_wbc", "unit", "stopped_early", "row_type"];
+  const header = ["finished", "profile", "sample", "cell", "count", "percent", "per_100_counted", "absolute", "total", "limit", "wbc", "corrected_wbc", "unit", "stopped_early", "row_type", "rbc_1e12_per_l"];
   const out = [header.join(",")];
   for (const e of entries) {
-    const res = results(e.profile, e.counts, e.wbc, e.decimals ?? 2);
+    const base = absoluteBase(e.profile, e);
+    const res = results(e.profile, e.counts, base.w, base.decimals);
     const common = (name, count, pct, per100, absolute, type) => [
       e.finishedAt ? new Date(e.finishedAt).toISOString() : "", e.profile.name, e.sampleId || "", name, count,
-      pct, per100, absolute, res.total, e.profile.limit, res.wbc, res.correctedWbc, e.unit || DEFAULT_UNIT, e.finishedEarly ? "yes" : "no", type,
+      pct, per100, absolute, res.total, e.profile.limit, base.measure === "wbc" ? res.wbc : null, res.correctedWbc, base.unit, e.finishedEarly ? "yes" : "no", type,
+      base.measure === "rbc" ? e.rbc ?? null : null,
     ].map(csvCell).join(",");
     for (const r of res.rows) out.push(common(r.name, r.count, r.pct, r.per100, r.absolute, r.inTotal ? "cell" : r.nrbc ? "nrbc" : "extra"));
     for (const g of res.groups) out.push(common(g.name, g.count, g.pct, null, g.absolute, "sum"));
     for (const r of res.ratios) out.push(common(r.name, r.value, null, null, null, "ratio"));
+    for (const m of e.morphology || []) out.push(common(m.name, m.grade, null, null, null, "morphology"));
   }
   return out.join("\r\n") + "\r\n";
 }

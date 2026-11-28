@@ -160,7 +160,7 @@ function profileView(p) {
       h("thead", {}, h("tr", {}, ["Cell type", "Short", "Key", "Counted as", "Own limit", "Tone"].map((t) => h("th", { text: t })))),
       h("tbody", {}, cells.map((c) => h("tr", {},
         h("td", { text: String(c.name ?? "") }), h("td", { text: String(c.abbr ?? "") }),
-        h("td", {}, h("kbd", { text: keyLabel(c.key) })),
+        h("td", {}, h("kbd", { text: keyLabel(c.key) }), c.altKey ? h("kbd", { text: `${keyLabel(c.altKey)} ×${c.altStep || 10}` }) : null),
         h("td", { text: c.nrbc ? "NRBC" : c.inTotal === false ? "extra" : "total" }),
         h("td", { text: c.limit ?? "" }), h("td", { text: c.tone === null || c.tone === undefined ? "auto" : String(c.tone + 1) }))))),
     Array.isArray(p.groups) && p.groups.length ? h("p", { class: "muted" }, "Sum rows: ", p.groups.map((g) => `${g.name} = ${(g.cells || []).map((id) => (cells.find((c) => c.id === id) || {}).abbr || id).join(" + ")}`).join(" · ")) : null,
