@@ -459,3 +459,23 @@ details.more .toolbar + .toolbar { margin-top: .5rem; }
 .morphsummary { margin-top: .8rem; font-size: .95rem; display: flex; flex-direction: column; gap: .2rem; }
 kbd.alt { opacity: .75; }
 .num-input.step { width: 4.6rem; }
+
+/* correction, tile − / +, live checklist, comment */
+.tile-adj { display: flex; justify-content: flex-end; gap: .2rem; margin-top: .3rem; opacity: 0; transition: opacity .12s; }
+.tile:hover .tile-adj, .tile:focus-within .tile-adj { opacity: 1; }
+@media (hover: none) { .tile-adj { opacity: 1; } }
+.tile-adj .icon { min-height: 1.6rem; min-width: 1.8rem; padding: .1rem .4rem; font-size: 1rem; line-height: 1; background: var(--surface-2); }
+body.correcting .tile { box-shadow: inset 0 0 0 2px var(--danger); }
+body.correcting .status { color: var(--danger); }
+.morphlive { margin-top: 1rem; }
+.morphlive > summary { cursor: pointer; display: flex; align-items: center; gap: .6rem; font-weight: 600; list-style: none; }
+.morphlive > summary::-webkit-details-marker { display: none; }
+.morphlive > summary::before { content: "▸"; color: var(--muted); }
+.morphlive[open] > summary::before { content: "▾"; }
+.morphlive > summary .tag { margin-left: 0; color: var(--accent); border-color: currentColor; }
+.morphlive > p { margin: .5rem 0 0; }
+.commentbox { margin-top: 1.2rem; max-width: 860px; }
+.commentbox h3 { font-size: 1rem; margin-bottom: .4rem; }
+.commentbox textarea { min-height: 4.5rem; }
+.printonly { display: none; }
+@media print { .printonly { display: block; } .commentprint { white-space: pre-wrap; } }

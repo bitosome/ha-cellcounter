@@ -76,6 +76,21 @@ A web page cannot drive the motherboard beeper: browsers give no access to it, a
 PCs have none fitted. **Settings → Tone → Buzzer style** plays the same square-wave beep through
 the speakers or headphones instead.
 
+## Correcting a count
+
+**Undo** (Backspace, Num −) removes the last press. To fix a mistake from earlier, press
+**Correct** (Num Enter in the blood profiles, Num / in the red cell profiles), then the key of the
+cell type counted by mistake: one is removed from it, however long ago it was counted. Then press
+the right key. Any other key cancels. With the mouse, use **−** and **+** on a tile (shown on
+hover). A correction that takes the total below the limit reopens the count. Set or remove the
+Correct key in Settings → Cells & keys → Correct.
+
+## Comment
+
+A **Comment** box under the results holds a short note (up to 500 characters), for example about
+sample quality. It is stored with the result in the browser only and is part of Copy, the PDF,
+the CSV export and Print. Do not write patient names or other identifiers.
+
 ## Results and units
 
 Settings → Results sets the WBC unit — a quick choice (×10⁹/L, ×10⁶/L, ×10³/µL, ×10⁶/mL, /µL, /mm³),
@@ -94,7 +109,9 @@ added up.
 
 ## Red cells and platelets
 
-**Morphology checklist.** Under the results of a blood film count (not bone marrow) is a list of
+**Morphology checklist.** While counting a blood film, the panel *Red cell and platelet morphology*
+under the tiles lets you record findings as you see them; after the count the same checklist is
+under the results. Under the results of a blood film count (not bone marrow) is a list of
 red cell and platelet findings. Click a finding to grade it, click again to change or clear it;
 hovering shows the percentage bands. Grading follows the ICSH 2015 recommendations: 2+ (moderate)
 and 3+ (many), schistocytes also 1+, and rouleaux, agglutination, platelet clumps, satellitism and

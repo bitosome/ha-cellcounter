@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+- Correct a cell type's count at any time: press the Correct key (Num Enter in the blood profiles,
+  Num / in the red cell profiles), then the cell type's key, and one is removed from it however
+  long ago it was counted (own sound; the voice says e.g. "Monocyte minus one"). Any other key
+  cancels. With the mouse: − and + on each tile. A correction below the limit reopens the count.
+  Existing profiles get the Correct key when it is free; set it in Settings → Cells & keys.
+- The red cell and platelet checklist is also on the count screen (folding panel under the
+  tiles), so findings can be recorded while counting; they carry over into the result.
+- Comment field under the results: saved with the result on this computer, included in Copy,
+  PDF, CSV (`comment` column) and Print.
+
 ## 0.7.1
 
 - PDF instead of CSV next to each result: one click saves an A4 PDF report made on the computer

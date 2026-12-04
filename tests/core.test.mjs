@@ -119,7 +119,7 @@ test("CSV neutralises spreadsheet formulas and quotes separators", () => {
   const r = press(p, core.newSession(p), "Numpad7", 100);
   const csv = core.reportCsv([{ profile: p, counts: r.session.counts, finishedAt: 0, sampleId: "=HYPERLINK(1,2)", wbc: null }]);
   assert.match(csv, /"'=HYPERLINK\(1,2\)"/);
-  assert.equal(csv.split("\r\n")[0].split(",").length, 16);
+  assert.equal(csv.split("\r\n")[0].split(",").length, 17);
 });
 
 test("key labels and distinct cell pitches", () => {
@@ -265,7 +265,7 @@ test("sum rows: total neutrophils, total lymphocytes and IG next to the cells", 
   const txt = core.reportText({ profileName: p.name }, res);
   assert.match(txt, /Total neutrophils\s+56\s+56\.0 %/);
   const csv = core.reportCsv([{ profile: p, counts: s.counts, finishedAt: 0 }]);
-  assert.match(csv, /Total neutrophils,56,56,,.*,sum,\r\n/);
+  assert.match(csv, /Total neutrophils,56,56,,.*,sum,,\r\n/);
 });
 
 test("bone marrow: myeloid and erythroid series and the M:E ratio", () => {
@@ -376,7 +376,69 @@ test("absolute base: WBC, RBC (reticulocytes) or none", () => {
   assert.equal(core.absoluteBase(presets.find((x) => x.id === "schisto1000"), { wbc: 5 }).w, null);
   assert.equal(core.absoluteBase(presets[0], { wbc: 7, unit: "/µL", decimals: 0 }).unit, "/µL");
   const csv = core.reportCsv([{ profile: retic, counts, finishedAt: 0, rbc: 4.5, morphology: [{ name: "Polychromasia", grade: "2+" }] }]).split("\r\n");
-  assert.match(csv[2], /Reticulocyte,15,1\.5,,68,1000,1000,,,×10⁹\/L,no,cell,4\.5$/);
-  assert.match(csv[3], /Polychromasia,2\+,.*,morphology,4\.5$/);
+  assert.match(csv[2], /Reticulocyte,15,1\.5,,68,1000,1000,,,×10⁹\/L,no,cell,4\.5,$/);
+  assert.match(csv[3], /Polychromasia,2\+,.*,morphology,4\.5,$/);
   assert.equal(core.presetProfiles("et").find((x) => x.id === "schisto1000").cells[1].name, "Skistotsüüt");
+});
+
+test("correcting a cell type removes one of it, however long ago it was counted", () => {
+  const p = wbc();
+  assert.deepEqual(p.correctKeys, ["NumpadEnter"]);
+  assert.deepEqual(core.validateProfile(p), []);
+  let s = core.newSession(p);
+  const press = (code, n = 1) => { for (let i = 0; i < n; i++) s = core.handleKey(p, s, code, 1).session; };
+  press("Numpad4"); press("Numpad7", 5);                       // monocyte, then 5 neutrophils
+  let r = core.correctCell(p, s, "mono");
+  assert.deepEqual(r.events, [{ type: "correct", cellId: "mono", n: 0, total: 5 }]);
+  s = r.session;
+  assert.equal(s.counts.mono, 0);
+  assert.equal(s.log.length, 5, "only the monocyte entry left the log");
+  press("Backspace");
+  assert.equal(s.counts.neut, 4, "undo still takes the last press");
+  assert.equal(core.correctCell(p, s, "mono").events[0].reason, "nothingToCorrect");
+  // a correction below the limit reopens a finished count
+  press("Numpad7", 96);
+  assert.ok(s.finishedAt);
+  s = core.correctCell(p, s, "neut").session;
+  assert.equal(s.finishedAt, null);
+  assert.equal(core.totalOf(p, s.counts), 99);
+  press("Numpad9");
+  assert.ok(s.finishedAt);
+});
+
+test("correcting a ×10 press takes back one of the ten", () => {
+  const p = core.presetProfiles("en").find((x) => x.id === "retic1000");
+  assert.deepEqual(p.correctKeys, ["NumpadDivide"]);
+  let s = core.newSession(p);
+  s = core.handleKey(p, s, "NumpadDecimal", 1).session;     // 10 red cells
+  s = core.handleKey(p, s, "NumpadEnter", 1).session;       // 1 reticulocyte
+  s = core.correctCell(p, s, "rbc").session;
+  assert.equal(s.counts.rbc, 9);
+  assert.deepEqual(s.log, [["rbc", 9], "retic"]);
+  s = core.handleKey(p, s, "Backspace", 1).session;
+  s = core.handleKey(p, s, "Backspace", 1).session;
+  assert.equal(s.counts.rbc, 0, "undo removes the remaining nine at once");
+});
+
+test("Correct keys: defaults for older profiles, validation, swapping", () => {
+  const old = (extra = {}) => { const p = JSON.parse(JSON.stringify(core.presetProfiles("et")[1])); delete p.correctKeys; return core.normalizeProfile({ ...p, ...extra }); };
+  assert.deepEqual(old().correctKeys, ["NumpadEnter"]);
+  const taken = old({ undoKeys: ["Backspace", "NumpadEnter"] });
+  assert.deepEqual(taken.correctKeys, [], "not given when the key is already used");
+  const custom = core.normalizeProfile({ id: "mine", name: "Mine", cells: [{ id: "a", name: "A", key: "KeyA" }], undoKeys: ["Backspace"] });
+  assert.deepEqual(custom.correctKeys, []);
+  const dup = wbc(); dup.correctKeys = ["Numpad7"];
+  assert.match(core.validateProfile(dup).join(), /assigned to both/);
+  const r = core.assignKey(wbc(), { correct: 0 }, "Numpad7");
+  assert.deepEqual(r.profile.correctKeys, ["Numpad7"]);
+  assert.equal(r.profile.cells[0].key, "NumpadEnter", "the cell took the old Correct key");
+  assert.deepEqual(core.keyAction(r.profile, "NumpadEnter").cell.id, "neut");
+});
+
+test("comment is part of the copied text and the CSV", () => {
+  const p = wbc();
+  const res = core.results(p, { neut: 60, lymph: 40 });
+  assert.match(core.reportText({ profileName: p.name, comment: "Hemolüüsitud proov" }, res), /\n\nComment: Hemolüüsitud proov$/);
+  const csv = core.reportCsv([{ profile: p, counts: { neut: 60, lymph: 40 }, finishedAt: 0, comment: "Repeat, \"clumps\"" }]).split("\r\n");
+  assert.ok(csv[1].endsWith(',"Repeat, ""clumps"""'));
 });

@@ -34,6 +34,7 @@ const state = {
   expanded: new Set(), // cell rows showing their extra options
   tourTimers: [],
   historyView: null,
+  correcting: null,    // timer while the Correct key waits for a cell key
   wakeLock: null,
 };
 
@@ -328,6 +329,7 @@ function recordFinished(profile) {
     wbc: s.wbc ?? null,
     rbc: s.rbc ?? null,
     morph: { ...(s.morph || {}) },
+    comment: s.comment || "",
     unit: state.settings.wbcUnit || core.DEFAULT_UNIT,
     decimals: state.settings.wbcDecimals ?? 2,
   };
@@ -384,6 +386,13 @@ function applyResult(result, profile) {
       case "unmapped":
         feedback.play(sounds.unmapped);
         break;
+      case "correct":
+        state.lastCell = ev.cellId;
+        feedback.play(sounds.undo);
+        if (s.voiceUndo && c) feedback.speak(getLang(), t("{name} minus one", { name: c.name }));
+        announce(t("{name} minus one", { name: c ? c.name : "" }));
+        flashTile(ev.cellId, "undo");
+        break;
       case "undo":
         state.lastCell = ev.cellId;
         feedback.play(sounds.undo);
@@ -428,6 +437,21 @@ function onKeyDown(e) {
   }
   const p = activeProfile();
   const code = e.code;
+  if (state.correcting) {
+    if (e.repeat) return;
+    e.preventDefault();
+    const action = core.keyAction(p, code);
+    endCorrection(!action);
+    if (action) applyResult(core.correctCell(p, state.session, action.cell.id), p);
+    return;
+  }
+  if ((p.correctKeys || []).includes(code)) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (!state.armed || state.paused || !feedback.ready) arm();
+    startCorrection();
+    return;
+  }
   const mapped = p.undoKeys.includes(code) || !!core.keyAction(p, code);
   if (!mapped) {
     if (inProgress() && !MODIFIER_CODES.test(code) && !core.RESERVED_KEYS.has(code) && !e.repeat) {
@@ -472,7 +496,7 @@ function recordKey(e) {
     feedback.play(state.draft.sounds.undo);
   }
   const hit = target.cell !== undefined ? state.draft.cells.find((c) => c.id === target.cell) || {} : null;
-  const name = hit ? (target.alt ? `${hit.name} ×${hit.altStep}` : hit.name) : t("Undo");
+  const name = hit ? (target.alt ? `${hit.name} ×${hit.altStep}` : hit.name) : target.correct !== undefined ? t("Correct") : t("Undo");
   let msg = `${core.keyLabel(e.code)} → ${name || t("cell")}`;
   if (moved) msg += ` · ${t("{name} moved to {key}", { name: moved.name, key: moved.to ? core.keyLabel(moved.to) : t("no key") })}`;
   if (!saved) msg += " · not saved yet";
@@ -501,6 +525,10 @@ function testKey(e) {
   } else if (p.undoKeys.includes(e.code)) {
     feedback.play(p.sounds.undo);
     text = t("Undo last cell");
+    kind = "undo";
+  } else if ((p.correctKeys || []).includes(e.code)) {
+    feedback.play("arm");
+    text = t("Correct: then press a cell type's key to remove one");
     kind = "undo";
   } else {
     feedback.play(p.sounds.unmapped);
@@ -536,6 +564,24 @@ function drawTestLog() {
   box.replaceChildren(...(state.testLog.length
     ? state.testLog.map((row, i) => h("div", { class: `testrow ${row.kind} ${i === 0 ? "latest" : ""}` }, h("kbd", { text: row.key }), h("span", { text: row.text })))
     : [h("div", { class: "muted", text: t("Press any key. Nothing is counted. Esc stops.") })]));
+}
+
+/** The Correct key was pressed: wait for the key of the cell type to take one away from. */
+function startCorrection() {
+  clearTimeout(state.correcting);
+  feedback.play("arm");
+  state.correcting = setTimeout(() => endCorrection(true), 6000);
+  document.body.classList.add("correcting");
+  const st = $("status");
+  if (st) st.textContent = t("Correction: press the key of the cell type to remove one");
+}
+
+function endCorrection(cancelled) {
+  clearTimeout(state.correcting);
+  state.correcting = null;
+  document.body.classList.remove("correcting");
+  if (cancelled) feedback.play("low");
+  if (state.view === "count") updateCount();
 }
 
 function onBlur() {
@@ -638,15 +684,48 @@ function renderCount() {
       h("div", { class: "tile-top" }, h("span", {}, h("kbd", { text: core.keyLabel(c.key) }), c.altKey ? h("kbd", { class: "alt", text: `${core.keyLabel(c.altKey)} ×${c.altStep}` }) : null), h("span", { class: "tile-pct", "data-pct": "" })),
       h("div", { class: "tile-count", "data-count": "" }),
       h("div", { class: "tile-name" }, h("i", { class: "dot", "aria-hidden": "true" }), c.name,
-        c.inTotal ? null : h("span", { class: "tag", text: roleTag[core.cellRole(c)] })))));
+        c.inTotal ? null : h("span", { class: "tag", text: roleTag[core.cellRole(c)] })),
+      h("div", { class: "tile-adj" },
+        h("button", { type: "button", class: "icon", title: t("Remove one"), "aria-label": t("Remove one {name}", { name: c.name }), onclick: () => adjustCell(c.id, -1), text: "−" }),
+        h("button", { type: "button", class: "icon", title: t("Add one"), "aria-label": t("Add one {name}", { name: c.name }), onclick: () => adjustCell(c.id, 1), text: "+" })))));
 
   root.replaceChildren(head, bar, grid);
+  if (!finished && showMorphFor(p)) root.append(liveMorphPanel());
   if (finished) {
     const entry = state.history.find((e) => e.id === s.entryId);
     if (entry) root.append(renderResults(entry, true));
   }
   updateCount();
   updateOverlay();
+}
+
+/** − / + on a tile: correct a cell type with the mouse (also after the count is finished). */
+async function adjustCell(cellId, delta) {
+  releaseFocus();
+  await feedback.unlock();
+  const p = activeProfile();
+  applyResult(delta < 0 ? core.correctCell(p, state.session, cellId) : core.countCell(p, state.session, cellId, Date.now()), p);
+}
+
+/** The red cell and platelet checklist while counting; what is recorded goes into the result. */
+function liveMorphPanel() {
+  const morph = state.session.morph || {};
+  const n = Object.keys(morph).length;
+  const panel = h("details", {
+    id: "morphlive", class: "sec morphlive noprint", open: !!state.settings.morphOpen,
+    ontoggle: (e) => { state.settings.morphOpen = e.currentTarget.open; store.saveSettings(state.settings); },
+  },
+  h("summary", {}, h("span", { text: t("Red cell and platelet morphology") }), n ? h("span", { class: "tag", text: t("{n} recorded", { n }) }) : null),
+  h("p", { class: "muted small", text: t("Record findings while you count; they are kept with the result.") }),
+  morphChips(morph, (id) => {
+    const next = nextGrade(id, morph[id]);
+    const m = { ...morph };
+    if (next) m[id] = next; else delete m[id];
+    state.session = { ...state.session, morph: m };
+    store.saveSession(state.session);
+    $("morphlive").replaceWith(liveMorphPanel());
+  }));
+  return panel;
 }
 
 function updateCount() {
@@ -690,8 +769,26 @@ function syncEntry() {
   e.sampleId = s.sampleId || "";
   e.wbc = s.wbc ?? null;
   e.rbc = s.rbc ?? null;
+  e.comment = s.comment || "";
+  e.morph = { ...(s.morph || {}) };
   store.saveHistory(state.history);
 }
+
+/** Clickable red cell and platelet findings (morphology.js); `onPick(id)` changes one grade. */
+function morphChips(morph, onPick) {
+  const gradeText = (g) => (/^\d\+$/.test(g) ? g : t(g));
+  return MORPH_GROUPS.map(([g, title]) => h("div", { class: "morphgroup noprint" },
+    h("div", { class: "eyebrow", text: t(title) }),
+    h("div", { class: "toolbar wrap" }, FINDINGS.filter((f) => f.group === g).map((f) => {
+      const grade = morph[f.id];
+      return h("button", {
+        type: "button", class: `chipbtn morphchip ${grade ? "on" : ""}`, "aria-pressed": String(!!grade),
+        title: f.hint ? `${t(f.name)} · ${f.hint}` : t(f.name), onclick: () => { onPick(f.id); releaseFocus(); },
+      }, t(f.name), grade ? h("strong", { text: ` ${gradeText(grade)}` }) : null);
+    }))));
+}
+
+const showMorphFor = (profile) => state.settings.morphology !== false && !isMarrowProfile(profile);
 
 const isMarrowProfile = (p) => p.id.startsWith("marrow") || p.cells.some((c) => c.id === "ery_early" || c.id === "ery_late");
 
@@ -704,7 +801,7 @@ function renderResults(entry, live) {
   const measure = entry.profile.measure || "wbc";
   const base = () => core.absoluteBase(entry.profile, { ...entry, unit: unitOf(entry), decimals: decimalsOf(entry) });
   const { unit, decimals: dec } = base();
-  const showMorph = state.settings.morphology !== false && !isMarrowProfile(entry.profile);
+  const showMorph = showMorphFor(entry.profile);
   if (!entry.morph) entry.morph = {};
   const wrap = h("section", { class: "results sec", "aria-label": t("Results") });
   const fmtAbs = (v) => (v === null ? "" : v.toFixed(dec));
@@ -735,7 +832,7 @@ function renderResults(entry, live) {
     const corrected = res.correctedWbc !== null
       ? h("div", { class: "callout" }, h("span", { text: t("NRBC-corrected WBC") }), h("strong", { text: `${res.correctedWbc.toFixed(dec)} ${unit}` }))
       : null;
-    return [meta, corrected, table, morphSection(), trainingSection()];
+    return [meta, corrected, table, morphSection(), commentSection(), trainingSection()];
   };
 
   // Red cell and platelet checklist (morphology.js): click to grade; the summary line is what prints.
@@ -748,20 +845,30 @@ function renderResults(entry, live) {
   const morphSection = () => {
     if (!showMorph) return null;
     const lines = morphologyLines(entry.morph, t);
-    const gradeText = (g) => (/^\d\+$/.test(g) ? g : t(g));
     return h("div", { class: `morph ${lines.length ? "" : "noprint"}` },
       h("h3", { text: t("Red cell and platelet morphology") }),
       h("p", { class: "muted small noprint", text: t("Click a finding to grade it: 2+ moderate, 3+ many (ICSH 2015). Click again to change or clear it. Hover to see the percentages.") }),
-      MORPH_GROUPS.map(([g, title]) => h("div", { class: "morphgroup noprint" },
-        h("div", { class: "eyebrow", text: t(title) }),
-        h("div", { class: "toolbar wrap" }, FINDINGS.filter((f) => f.group === g).map((f) => {
-          const grade = entry.morph[f.id];
-          return h("button", {
-            type: "button", class: `chipbtn morphchip ${grade ? "on" : ""}`, "aria-pressed": String(!!grade),
-            title: f.hint ? `${t(f.name)} · ${f.hint}` : t(f.name), onclick: () => setMorph(f.id),
-          }, t(f.name), grade ? h("strong", { text: ` ${gradeText(grade)}` }) : null);
-        })))),
+      morphChips(entry.morph, setMorph),
       lines.length ? h("div", { class: "morphsummary" }, lines.map((l) => h("p", { text: l }))) : null);
+  };
+
+  // Comment: kept with the result on this computer; in Copy, PDF, CSV and Print.
+  const commentSection = () => {
+    const printed = h("p", { class: "printonly commentprint", text: entry.comment || "" });
+    const box = h("div", { class: `commentbox ${entry.comment ? "" : "noprint"}` },
+      h("h3", { text: t("Comment") }),
+      h("textarea", {
+        class: "noprint", maxlength: "500", rows: "3", value: entry.comment || "", "aria-label": t("Comment"),
+        placeholder: t("For example sample quality or a note for the doctor. No patient names or other identifiers."),
+        oninput: (e) => {
+          entry.comment = e.target.value.slice(0, 500);
+          printed.textContent = entry.comment;
+          box.classList.toggle("noprint", !entry.comment); // an empty comment is not printed
+          save({ comment: entry.comment });
+        },
+      }),
+      printed);
+    return box;
   };
 
   // Training aid (interpret.js): collapsed by default, never printed, copied or exported.
@@ -820,6 +927,7 @@ function renderResults(entry, live) {
     limit: entry.profile.limit, unit, decimals: dec,
     baseText: measure === "rbc" && entry.rbc ? `RBC: ${entry.rbc} ×10¹²/L` : "",
     extraLines: showMorph ? morphologyLines(entry.morph, t) : [],
+    comment: entry.comment || "",
   }, core.results(entry.profile, entry.counts, base().w, dec), t);
 
   // PDF report, made on this computer (pdf.js). The training interpretation is never part of it.
@@ -852,6 +960,7 @@ function renderResults(entry, live) {
     const blocks = [{ type: "table", columns, rows }];
     const morphLines = showMorph ? morphologyLines(entry.morph, t) : [];
     if (morphLines.length) blocks.push({ type: "heading", text: t("Red cell and platelet morphology") }, { type: "lines", items: morphLines });
+    if (entry.comment) blocks.push({ type: "heading", text: t("Comment") }, { type: "paragraph", text: entry.comment });
     return makePdf({
       title: entry.sampleId ? `${t("Cell count report")} · ${entry.sampleId}` : t("Cell count report"),
       meta,
@@ -956,7 +1065,7 @@ function importProfiles(file) {
 
 function keyButton(code, target) {
   const cap = state.capture;
-  const capturing = !!cap && cap.cell === target.cell && cap.undo === target.undo && !!cap.alt === !!target.alt;
+  const capturing = !!cap && cap.cell === target.cell && cap.undo === target.undo && cap.correct === target.correct && !!cap.alt === !!target.alt;
   return h("button", {
     type: "button",
     class: `keybtn ${capturing ? "capturing" : ""} ${code || target.alt ? "" : "missing"}`,
@@ -986,6 +1095,7 @@ function restoreDefaultCells() {
   if (inProgress() && !confirm(t("This discards the current count. Continue?"))) return;
   d.cells = clone(src.cells);
   d.undoKeys = [...src.undoKeys];
+  d.correctKeys = [...(src.correctKeys || [])];
   d.groups = clone(src.groups);
   d.ratios = clone(src.ratios);
   state.expanded.clear();
@@ -1107,6 +1217,14 @@ function renderCellsPanel() {
         d.undoKeys.length > 1 ? h("button", { class: "icon", "aria-label": t("Remove undo key"), onclick: now(() => { d.undoKeys.splice(i, 1); }), text: "✕" }) : null)),
       d.undoKeys.length < 4 ? h("button", { class: "ghost", onclick: () => { d.undoKeys.push(""); state.capture = { undo: d.undoKeys.length - 1 }; state.testing = false; renderSettings(); }, text: t("+ Add") }) : null));
 
+  const correctKeys = d.correctKeys || (d.correctKeys = []);
+  const correctSec = section(t("Correct"), t("Press the Correct key, then the key of a cell type: one is removed from that cell type, however long ago it was counted. The − and + on each tile do the same with the mouse."),
+    h("div", { class: "toolbar wrap" },
+      correctKeys.map((k, i) => h("span", { class: "chipgroup" },
+        keyButton(k, { correct: i }),
+        h("button", { class: "icon", "aria-label": t("Remove the Correct key"), onclick: now(() => { correctKeys.splice(i, 1); }), text: "✕" }))),
+      correctKeys.length < 2 ? h("button", { class: "ghost", onclick: () => { correctKeys.push(""); state.capture = { correct: correctKeys.length - 1 }; state.testing = false; renderSettings(); }, text: t("+ Add") }) : null));
+
   const totalCells = d.cells.filter((c) => c.inTotal);
   const groupsSec = section(t("Sum rows in the results"), t("Added up and shown in the results in addition to the separate rows, with percentage and absolute count. Only cell types counted in the total can be added up."),
     h("div", { class: "groups" }, (d.groups || []).map((g, gi) => h("div", { class: "grouped" },
@@ -1132,7 +1250,7 @@ function renderCellsPanel() {
         h("button", { class: "icon", "aria-label": t("Remove this ratio"), onclick: now(() => { d.ratios.splice(ri, 1); }), text: "✕" }))),
       h("button", { class: "ghost", onclick: now(() => { d.ratios = [...(d.ratios || []), { id: `r${Date.now().toString(36)}`, name: "", num: d.groups[0].id, den: d.groups[1].id }]; }), text: t("+ Add ratio") })) : null);
 
-  return [profileSec, cellsSec, groupsSec, undoSec];
+  return [profileSec, cellsSec, groupsSec, undoSec, correctSec];
 }
 
 // ---------------------------------------------------------------- settings: sounds
@@ -1421,10 +1539,11 @@ function renderHelp() {
       "Look into the microscope and press the key of each cell you see. The big number shows how many cells you have counted so far.",
       "Listen: a sound plays at the counts you chose (for example every 50 cells), and a special melody plays when the count is complete.",
       "Pressed a wrong key? Press Undo (the Backspace key). The last cell is removed. You can undo as many times as you need.",
+      "Noticed a mistake from earlier? Press Correct (Num Enter in the blood profiles), then the key of the cell type you counted by mistake: one is removed from it. Then press the right key. With the mouse, use − and + on the tile.",
       "When the limit is reached, counting stops by itself. Further key presses only give a low buzz, so you cannot count too many.",
       "To count the next slide, click \"New count\"."),
     sub("The buttons on the Count page"),
-    list("Undo — removes the last counted cell.", "Stop — ends the count before the limit (it asks first).", "Reset — throws the current count away and starts again from zero (it asks first)."),
+    list("Undo — removes the last counted cell.", "Correct — removes one of a chosen cell type, however long ago it was counted.", "Stop — ends the count before the limit (it asks first).", "Reset — throws the current count away and starts again from zero (it asks first)."),
     sub("Important"),
     ...para("Keep the Cell Counter window in front while you count. If you click another program, the app plays an alarm and pauses, because the key presses no longer reach it. Click Resume to continue, and check the number, because keys pressed meanwhile were not counted.")]],
     ["keys", "Your keys", () => [
@@ -1449,6 +1568,8 @@ function renderHelp() {
       "When the count is complete, a table appears under the cells: how many of each cell type, and the percentage.",
       "Type the white blood cell count (WBC) from the analyser into the WBC box. The app then shows the absolute number of each cell type, in the same unit. The unit (for example ×10⁹/L or ×10⁶/L) can be changed right next to the box.",
       "If you counted nucleated red blood cells (NRBC), the app also shows the NRBC-corrected WBC.",
+      "Comment: write a short note under the results, for example about sample quality. It is added to Copy, PDF, CSV and Print and stays on this computer. Do not write patient names.",
+      "While counting a blood film, open \"Red cell and platelet morphology\" under the cell tiles to record findings as you see them; they carry over into the result.",
       "Under the table of a blood film count is the red cell and platelet checklist. Click a finding, for example Target cells, Schistocytes, Platelet clumps or Giant platelets, to grade it 2+ or 3+ (schistocytes also 1+; some findings are only \"present\"). Click again to change or clear it. What you record is added to Copy, PDF and Print.",
       "Two more profiles count per 1000 red cells: the schistocyte count and the reticulocyte count. One key counts one red cell, a second key counts 10 red cells at once, and another key counts the schistocyte or reticulocyte. For reticulocytes, enter the RBC count to get the absolute number. Add these profiles in Settings → Cells & keys → Manage profiles → Add preset.",
       "Under the table is a closed section \"Training: possible interpretation\". Open it to read what the findings may suggest and which tests usually follow. It is for learning only: it is not a diagnosis, and it is never copied, exported or printed. It can be switched off in Settings → Results.",
@@ -1468,6 +1589,7 @@ function renderHelp() {
         "\"Test keys\": press any key to see and hear what it does. Nothing is counted. Press Esc to stop.",
         "Sum rows in the results: give a row a name and tick the cell types to add up. Only cell types counted in the total can be added. With two or more sum rows you can also add a ratio, such as the M:E ratio.",
         "Undo: the keys that remove the last cell (Backspace and Num − at first).",
+        "Correct: the key that, followed by a cell type's key, removes one of that cell type (Num Enter in the blood profiles, Num / in the red cell profiles).",
         "Manage profiles: copy, export or import a profile (to share it with a colleague), add a ready-made profile, or delete one."),
       sub("Sounds"),
       list(

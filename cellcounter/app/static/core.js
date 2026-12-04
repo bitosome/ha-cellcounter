@@ -70,6 +70,7 @@ function baseProfile(id, name, limit, cells, extra = {}) {
     id, name, limit, warnBefore: 0,
     cells,
     undoKeys: ["Backspace", "NumpadSubtract"],
+    correctKeys: ["NumpadEnter"],
     milestones: [{ every: 50, sound: "double" }, { every: 100, sound: "triple" }],
     sounds: { ...DEFAULT_SOUNDS },
     groups: [],
@@ -181,15 +182,26 @@ function presetProfilesEn() {
     baseProfile("schisto1000", "Schistocyte count (1000 RBC)", 1000, [
       cell("rbc", "Red cell", "E", "Numpad0", { altKey: "NumpadDecimal", altStep: 10 }),
       cell("schisto", "Schistocyte", "Sc", "NumpadEnter"),
-    ], { measure: "none", milestones: RBC_MILESTONES }),
+    ], { measure: "none", milestones: RBC_MILESTONES, correctKeys: ["NumpadDivide"] }),
     baseProfile("retic1000", "Reticulocyte count (1000 RBC)", 1000, [
       cell("rbc", "Red cell", "E", "Numpad0", { altKey: "NumpadDecimal", altStep: 10 }),
       cell("retic", "Reticulocyte", "Rt", "NumpadEnter"),
-    ], { measure: "rbc", milestones: RBC_MILESTONES }),
+    ], { measure: "rbc", milestones: RBC_MILESTONES, correctKeys: ["NumpadDivide"] }),
   ];
 }
 
 // ---------------------------------------------------------------- normalisation and validation
+
+/**
+ * The Correct key for a profile saved before it existed: the preset's, if no cell or undo key of
+ * the profile already uses it.
+ */
+function defaultCorrectKeys(id, cells, undoKeys) {
+  const base = presetProfilesEn().find((p) => id === p.id || id.startsWith(`${p.id}_`));
+  if (!base) return [];
+  const used = new Set([...cells.flatMap((c) => [c.key, c.altKey]), ...(Array.isArray(undoKeys) ? undoKeys : [])]);
+  return base.correctKeys.filter((k) => !used.has(k));
+}
 
 /**
  * The preset sum rows for a profile saved before they existed: matched by profile id (also
@@ -293,6 +305,9 @@ export function normalizeProfile(raw, index = 0) {
     warnBefore: intOrNull(p.warnBefore, 0, MAX_LIMIT) || 0,
     cells: normCells,
     undoKeys: (Array.isArray(p.undoKeys) ? p.undoKeys : []).map((k) => str(k, 40)).filter(Boolean).slice(0, 4),
+    correctKeys: Array.isArray(p.correctKeys)
+      ? p.correctKeys.map((k) => str(k, 40)).filter(Boolean).slice(0, 2)
+      : defaultCorrectKeys(id, normCells, p.undoKeys),
     milestones,
     sounds,
   };
@@ -332,6 +347,7 @@ export function validateProfile(p, tr = fill) {
     if (c.limit !== null && p.limit !== null && c.limit > p.limit) errors.push(tr("{name}: its own limit is above the total limit.", { name: c.name }));
   });
   p.undoKeys.forEach((k) => claim(k, tr("Undo")));
+  (p.correctKeys || []).forEach((k) => claim(k, tr("Correct")));
   if (!p.undoKeys.length) errors.push(tr("Assign at least one undo key."));
   const everies = new Set();
   p.milestones.forEach((m) => {
@@ -404,9 +420,13 @@ export function assignKey(profile, target, code) {
     slots.push({ cell: c.id, alt: true, name: `${c.name} ×${c.altStep}`, get: () => c.altKey || "", set: (v) => { c.altKey = v; } });
   });
   p.undoKeys.forEach((k, i) => slots.push({ undo: i, name: "Undo", get: () => p.undoKeys[i] || "", set: (v) => { p.undoKeys[i] = v; } }));
+  p.correctKeys = [...(profile.correctKeys || [])];
+  p.correctKeys.forEach((k, i) => slots.push({ correct: i, name: "Correct", get: () => p.correctKeys[i] || "", set: (v) => { p.correctKeys[i] = v; } }));
   const mine = target.cell !== undefined
     ? slots.find((x) => x.cell === target.cell && x.alt === !!target.alt)
-    : slots.find((x) => x.undo === target.undo) || { name: "Undo", get: () => "", set: (v) => { p.undoKeys[target.undo] = v; } };
+    : target.correct !== undefined
+      ? slots.find((x) => x.correct === target.correct) || { name: "Correct", get: () => "", set: (v) => { p.correctKeys[target.correct] = v; } }
+      : slots.find((x) => x.undo === target.undo) || { name: "Undo", get: () => "", set: (v) => { p.undoKeys[target.undo] = v; } };
   if (!mine) return { profile: p, moved: null };
   const oldKey = mine.get();
   if (oldKey === code) return { profile: p, moved: null };
@@ -558,6 +578,30 @@ export function undo(profile, session) {
   return { session: next, events: [{ type: "undo", cellId, n: counts[cellId], total: totalOf(profile, counts) }] };
 }
 
+/**
+ * Remove one counted cell of a given type, however long ago it was counted (the Correct key, or
+ * − on a tile). The most recent log entry for that cell is taken back (a ×10 press becomes ×9), so
+ * Undo afterwards still removes presses in order. Reopens a finished count.
+ */
+export function correctCell(profile, session, cellId) {
+  if (!profile.cells.some((c) => c.id === cellId)) return { session, events: [{ type: "unmapped" }] };
+  if (!(session.counts[cellId] > 0)) return { session, events: [{ type: "rejected", reason: "nothingToCorrect", cellId }] };
+  const log = [...session.log];
+  for (let i = log.length - 1; i >= 0; i--) {
+    const [id, step] = Array.isArray(log[i]) ? log[i] : [log[i], 1];
+    if (id !== cellId) continue;
+    if (step > 2) log[i] = [id, step - 1];
+    else if (step === 2) log[i] = id;
+    else log.splice(i, 1);
+    break;
+  }
+  const counts = { ...session.counts, [cellId]: session.counts[cellId] - 1 };
+  const total = totalOf(profile, counts);
+  const reopen = profile.limit === null || total < profile.limit;
+  const next = { ...session, counts, log, ...(reopen ? { finishedAt: null, finishedEarly: false } : {}) };
+  return { session: next, events: [{ type: "correct", cellId, n: counts[cellId], total }] };
+}
+
 /** Stop a count before its limit (or end a count that has no limit). */
 export function finishEarly(session, now = Date.now()) {
   if (session.finishedAt || !session.log.length) return session;
@@ -639,7 +683,7 @@ export function results(profile, counts, wbc = null, decimals = 2) {
 
 const fmt = (v) => (v === null || v === undefined ? "" : String(v));
 
-export function reportText({ profileName, sampleId, finishedAt, finishedEarly, limit, unit = DEFAULT_UNIT, decimals = 2, baseText = "", extraLines = [] }, res, tr = fill) {
+export function reportText({ profileName, sampleId, finishedAt, finishedEarly, limit, unit = DEFAULT_UNIT, decimals = 2, baseText = "", extraLines = [], comment = "" }, res, tr = fill) {
   const lines = [];
   const num = (v) => v.toFixed(decimals);
   lines.push(`${profileName}${sampleId ? ` — ${tr("sample")} ${sampleId}` : ""}`);
@@ -667,6 +711,7 @@ export function reportText({ profileName, sampleId, finishedAt, finishedEarly, l
     for (const r of extra) lines.push(`${r.name.padEnd(width)}  ${String(r.count).padStart(4)}  ${r.per100.toFixed(1).padStart(5)} /100 ${tr("counted")}`);
   }
   if (extraLines.length) lines.push("", ...extraLines);
+  if (comment) lines.push("", `${tr("Comment")}: ${comment}`);
   if (baseText) {
     lines.push("", baseText);
   } else if (res.wbc !== null) {
@@ -700,7 +745,7 @@ export function absoluteBase(profile, entry, fallbackUnit = DEFAULT_UNIT, fallba
 
 /** CSV of finished counts. `e.morphology` may list [{ name, grade }] rows to include. */
 export function reportCsv(entries) {
-  const header = ["finished", "profile", "sample", "cell", "count", "percent", "per_100_counted", "absolute", "total", "limit", "wbc", "corrected_wbc", "unit", "stopped_early", "row_type", "rbc_1e12_per_l"];
+  const header = ["finished", "profile", "sample", "cell", "count", "percent", "per_100_counted", "absolute", "total", "limit", "wbc", "corrected_wbc", "unit", "stopped_early", "row_type", "rbc_1e12_per_l", "comment"];
   const out = [header.join(",")];
   for (const e of entries) {
     const base = absoluteBase(e.profile, e);
@@ -708,7 +753,7 @@ export function reportCsv(entries) {
     const common = (name, count, pct, per100, absolute, type) => [
       e.finishedAt ? new Date(e.finishedAt).toISOString() : "", e.profile.name, e.sampleId || "", name, count,
       pct, per100, absolute, res.total, e.profile.limit, base.measure === "wbc" ? res.wbc : null, res.correctedWbc, base.unit, e.finishedEarly ? "yes" : "no", type,
-      base.measure === "rbc" ? e.rbc ?? null : null,
+      base.measure === "rbc" ? e.rbc ?? null : null, e.comment || "",
     ].map(csvCell).join(",");
     for (const r of res.rows) out.push(common(r.name, r.count, r.pct, r.per100, r.absolute, r.inTotal ? "cell" : r.nrbc ? "nrbc" : "extra"));
     for (const g of res.groups) out.push(common(g.name, g.count, g.pct, null, g.absolute, "sum"));

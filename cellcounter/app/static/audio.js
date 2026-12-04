@@ -25,12 +25,13 @@ export const SOUND_NOTES = {
   low: [{ f: 220, at: 0, d: 0.09 }],
   alarm: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ f: i % 2 ? 660 : 990, at: i * 0.15, d: 0.13, w: "square" })),
   ready: [{ f: G5, at: 0, d: 0.07 }, { f: C6, at: 0.09, d: 0.12 }],
+  arm: [{ f: E5, at: 0, d: 0.06 }, { f: E5, at: 0.09, d: 0.06 }, { f: A4, at: 0.18, d: 0.1 }],
 };
 
 export const SOUND_LABELS = {
   none: "No sound", tick: "Tick", blip: "Blip", double: "Two beeps", triple: "Three rising beeps",
   quad: "Four beeps", long: "Long tone", warble: "Warble", chord: "Chord", fanfare: "Completion fanfare",
-  buzz: "Error buzz", undo: "Falling two-note (undo)", low: "Low blip", alarm: "Alarm", ready: "Ready chime",
+  buzz: "Error buzz", undo: "Falling two-note (undo)", low: "Low blip", alarm: "Alarm", ready: "Ready chime", arm: "Correction: press the cell's key",
 };
 
 /** Sounds that are alerts (use the alert volume); everything else is a key click. */

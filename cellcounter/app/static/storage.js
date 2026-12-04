@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   wbcDecimals: 2,          // decimals for absolute counts and corrected WBC
   training: true,          // collapsed training interpretation under results
   morphology: true,        // red cell and platelet checklist under results
+  morphOpen: false,        // the checklist panel on the count screen is open
   activeProfile: "wbc100",
   settingsTab: "cells",    // cells | sound | results | general
 });

@@ -511,6 +511,27 @@ const ET = {
   // PDF report (0.7.1)
   "PDF": "PDF", "Cell count report": "Rakuloenduse aruanne", "Counted by": "Loendaja", "Cells counted": "Loendatud rakke",
   "Created with Cell Counter on {date}": "Koostatud rakuloenduriga {date}", "Page {n} of {m}": "Lk {n}/{m}",
+  // correction, live morphology, comment (0.8)
+  "{name} minus one": "{name} miinus üks", "Correct": "Paranda",
+  "Correct: then press a cell type's key to remove one": "Paranda: vajuta seejärel rakutüübi klahvi, et sellest üks eemaldada",
+  "Correction: press the key of the cell type to remove one": "Parandus: vajuta selle rakutüübi klahvi, millest üks eemaldada",
+  "Correction: press the cell's key": "Parandus: vajuta raku klahvi",
+  "Remove one": "Eemalda üks", "Remove one {name}": "Eemalda üks: {name}", "Add one": "Lisa üks", "Add one {name}": "Lisa üks: {name}",
+  "{n} recorded": "märgitud {n}", "Record findings while you count; they are kept with the result.": "Märgi leiud loendamise ajal; need salvestatakse koos tulemusega.",
+  "Comment": "Kommentaar",
+  "For example sample quality or a note for the doctor. No patient names or other identifiers.": "Näiteks proovi kvaliteet või märkus arstile. Ära kirjuta patsiendi nime ega muid isikuandmeid.",
+  "Press the Correct key, then the key of a cell type: one is removed from that cell type, however long ago it was counted. The − and + on each tile do the same with the mouse.":
+    "Vajuta parandusklahvi ja seejärel rakutüübi klahvi: sellest rakutüübist eemaldatakse üks, ükskõik kui ammu see loendati. Iga ruudu nupud − ja + teevad sama hiirega.",
+  "Remove the Correct key": "Eemalda parandusklahv",
+  "Noticed a mistake from earlier? Press Correct (Num Enter in the blood profiles), then the key of the cell type you counted by mistake: one is removed from it. Then press the right key. With the mouse, use − and + on the tile.":
+    "Märkasid varasemat viga? Vajuta „Paranda” (vereprofiilides Num Enter) ja seejärel selle rakutüübi klahvi, mille loendasid ekslikult: sellest eemaldatakse üks. Seejärel vajuta õiget klahvi. Hiirega kasuta ruudu nuppe − ja +.",
+  "Correct — removes one of a chosen cell type, however long ago it was counted.": "Paranda – eemaldab valitud rakutüübist ühe, ükskõik kui ammu see loendati.",
+  "Comment: write a short note under the results, for example about sample quality. It is added to Copy, PDF, CSV and Print and stays on this computer. Do not write patient names.":
+    "Kommentaar: kirjuta tulemuste alla lühike märkus, näiteks proovi kvaliteedi kohta. See lisatakse kopeeritud tekstile, PDF-ile, CSV-le ja väljatrükile ning jääb sellesse arvutisse. Ära kirjuta patsiendi nime.",
+  "While counting a blood film, open \"Red cell and platelet morphology\" under the cell tiles to record findings as you see them; they carry over into the result.":
+    "Vereäige loendamise ajal ava rakuruutude all „Erütrotsüütide ja trombotsüütide morfoloogia”, et märkida leiud kohe, kui neid näed; need jõuavad tulemusse.",
+  "Correct: the key that, followed by a cell type's key, removes one of that cell type (Num Enter in the blood profiles, Num / in the red cell profiles).":
+    "Paranda: klahv, mis koos järgneva rakutüübi klahviga eemaldab sellest rakutüübist ühe (vereprofiilides Num Enter, erütrotsüütide profiilides Num /).",
   // validation (core.js)
   "The profile needs a name.": "Profiil vajab nime.", "The total limit must be a whole number from 1 to {max}, or empty for no limit.": "Koguarvu piir peab olema täisarv 1 kuni {max} või tühi (piiranguta).",
   "Add at least one cell type.": "Lisa vähemalt üks rakutüüp.", "At least one cell type must count toward the total.": "Vähemalt üks rakutüüp peab arvestuma koguarvu.",
