@@ -25,6 +25,7 @@ precedence over this file.
 - Training interpretation (`static/interpret.js`): teaching aid only. Keep it out of Copy/CSV/Print, keep the disclaimer, and never present it as a diagnosis or add it to reports (EU IVDR). Every rule needs a cited source and a test in `tests/interpret.test.mjs`; texts go through `tr()` and need Estonian.
 - Morphology checklist (`static/morphology.js`): finding ids are stored in results; never rename or reuse an id. Grades follow ICSH 2015; names go through `tr()` and need Estonian.
 - A cell's second key (`altKey`, `altStep`) logs `[cellId, step]`; plain string log entries mean step 1. Use `core.keyAction`, not `cellForKey`, to resolve keys.
+- PDF report (`static/pdf.js`, `static/pdfwidths.js`): own writer, Helvetica core font with WinAnsi encoding and Adobe AFM widths, no embedded fonts or libraries. Characters outside WinAnsi are replaced (`REPLACE`) or become "?"; superscript digits are drawn raised. Never add the training interpretation to the PDF.
 - Counting rules belong in `static/core.js` (pure, tested). The interface only turns events into sound and display.
 - Keys are `KeyboardEvent.code` values (physical keys, Num Lock-independent). Never switch to `key`.
 - Insert user text with text nodes only; keep the CSP free of `unsafe-inline`.

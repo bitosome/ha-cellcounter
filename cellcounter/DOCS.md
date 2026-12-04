@@ -99,8 +99,8 @@ red cell and platelet findings. Click a finding to grade it, click again to chan
 hovering shows the percentage bands. Grading follows the ICSH 2015 recommendations: 2+ (moderate)
 and 3+ (many), schistocytes also 1+, and rouleaux, agglutination, platelet clumps, satellitism and
 hypogranular platelets as "present"; the platelet estimate is decreased / normal / increased.
-What is recorded appears as a summary line, in Copy, in CSV (rows with `row_type` `morphology`)
-and in Print. Switch the checklist off in Settings → Results.
+What is recorded appears as a summary line, in Copy, in the PDF, in Print and in the Results
+page's CSV export (rows with `row_type` `morphology`). Switch the checklist off in Settings → Results.
 
 **Counts per 1000 red cells.** Two profiles, *Schistocyte count (1000 RBC)* and *Reticulocyte count
 (1000 RBC)*: `Num 0` counts one red cell, `Num .` counts ten at once, `Num Enter` counts the
@@ -126,6 +126,14 @@ adult reference intervals (Dacie & Lewis) and thresholds from WHO 5th ed. (2022)
 iwCLL 2018 and IMWG 2014; the rules are in `static/interpret.js` with tests in
 `tests/interpret.test.mjs`. Switch it off in Settings → Results. Software that proposes diagnoses
 from patient results can fall under the EU IVDR (2017/746); keep this section a training aid.
+
+## PDF report
+
+**PDF** next to a result saves an A4 report as a file, made in the browser (nothing is sent to the
+server): profile, sample ID, date and time, who counted, cells counted, WBC or RBC, NRBC-corrected
+WBC, the cell table with percentages and absolute counts, sum rows with their composition, ratios,
+and the red cell and platelet morphology. The training interpretation is never part of it. The
+Results page still exports all saved results as one CSV file.
 
 ## Feedback
 

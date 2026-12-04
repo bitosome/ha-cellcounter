@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1
+
+- PDF instead of CSV next to each result: one click saves an A4 PDF report made on the computer
+  (profile, sample ID, date, who counted, cells counted, WBC/RBC, NRBC-corrected WBC, the cell
+  table with absolute counts, sum rows with their composition, ratios and the morphology). The
+  training interpretation is never included. "Export all as CSV" on the Results page stays.
+
 ## 0.7.0
 
 - Red cell and platelet morphology checklist under the results of blood film counts: click a

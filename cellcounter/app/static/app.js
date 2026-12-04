@@ -4,6 +4,7 @@ import * as core from "./core.js";
 import { Feedback, SOUND_LABELS, TONE_COUNT, cellPitch, toneName } from "./audio.js";
 import * as store from "./storage.js";
 import { interpret } from "./interpret.js";
+import { makePdf } from "./pdf.js";
 import { FINDINGS, GROUPS as MORPH_GROUPS, nextGrade, recorded, morphologyLines } from "./morphology.js";
 import { t, setLang, getLang, detectLang, translatePage, LANGS } from "./i18n.js";
 
@@ -821,6 +822,47 @@ function renderResults(entry, live) {
     extraLines: showMorph ? morphologyLines(entry.morph, t) : [],
   }, core.results(entry.profile, entry.counts, base().w, dec), t);
 
+  // PDF report, made on this computer (pdf.js). The training interpretation is never part of it.
+  const reportPdf = () => {
+    const b = base();
+    const res = core.results(entry.profile, entry.counts, b.w, dec);
+    const when = new Date(entry.finishedAt);
+    const absCol = b.w !== null;
+    const fmt = (v) => (v === null || v === undefined ? "" : v.toFixed(dec));
+    const meta = [
+      [t("Profile"), entry.profile.name],
+      [t("Sample ID"), entry.sampleId || "—"],
+      [t("Finished"), when.toLocaleString(getLang() === "et" ? "et-EE" : "en-GB")],
+      [t("Counted by"), state.user || "—"],
+      [t("Cells counted"), `${res.total}${entry.profile.limit ? ` / ${entry.profile.limit}` : ""}${entry.finishedEarly ? ` (${t("stopped early")})` : ""}`],
+    ];
+    if (measure === "wbc" && res.wbc !== null) meta.push(["WBC", `${res.wbc} ${unit}`]);
+    if (measure === "rbc" && entry.rbc) meta.push(["RBC", `${entry.rbc} ×10¹²/L`]);
+    if (res.correctedWbc !== null) meta.push([t("NRBC-corrected WBC"), `${fmt(res.correctedWbc)} ${unit}`]);
+    const cell = (...v) => (absCol ? v : v.slice(0, 3));
+    const rows = [
+      ...res.rows.filter((r) => r.inTotal).map((r) => ({ cells: cell(r.name, String(r.count), r.pct.toFixed(1), fmt(r.absolute)) })),
+      { style: "total", cells: cell(t("Total"), String(res.total), res.total ? "100.0" : "", res.wbc === null ? "" : String(res.wbc)) },
+      ...res.groups.map((g, i) => ({ style: "group", first: i === 0, note: `= ${g.partNames.join(" + ")}`, cells: cell(g.name, String(g.count), g.pct.toFixed(1), fmt(g.absolute)) })),
+      ...res.ratios.map((r) => ({ style: "group", cells: cell(r.name, r.value === null ? "—" : `${r.value.toFixed(2)} : 1`, "", "") })),
+      ...res.rows.filter((r) => !r.inTotal).map((r) => ({ style: "extra", cells: cell(r.name, String(r.count), `${r.per100.toFixed(1)}/100`, "") })),
+    ];
+    const columns = [{ label: t("Cell"), width: 5.2 }, { label: t("Count"), width: 1.3, align: "right" }, { label: "%", width: 1.3, align: "right" }];
+    if (absCol) columns.push({ label: unit, width: 1.6, align: "right" });
+    const blocks = [{ type: "table", columns, rows }];
+    const morphLines = showMorph ? morphologyLines(entry.morph, t) : [];
+    if (morphLines.length) blocks.push({ type: "heading", text: t("Red cell and platelet morphology") }, { type: "lines", items: morphLines });
+    return makePdf({
+      title: entry.sampleId ? `${t("Cell count report")} · ${entry.sampleId}` : t("Cell count report"),
+      meta,
+      blocks,
+      footer: t("Created with Cell Counter on {date}", { date: new Date().toLocaleString(getLang() === "et" ? "et-EE" : "en-GB") }),
+      pageLabel: (n, m) => t("Page {n} of {m}", { n, m }),
+      info: { title: `${entry.profile.name}${entry.sampleId ? ` · ${entry.sampleId}` : ""}`, author: state.user || "", created: new Date() },
+    });
+  };
+  const pdfName = () => `cellcount-${(entry.sampleId || entry.profile.name).replace(/[^\p{L}\p{N}_-]+/gu, "_").replace(/^_+|_+$/g, "") || "result"}-${new Date(entry.finishedAt).toISOString().slice(0, 10)}.pdf`;
+
   wrap.append(
     h("header", { class: "sec-head row-between" },
       h("h2", { text: entry.sampleId ? `${t("Results")} · ${entry.sampleId}` : t("Results") }),
@@ -828,7 +870,7 @@ function renderResults(entry, live) {
         sampleInput,
         baseField,
         h("button", { class: "ghost", onclick: () => copyText(report()), text: t("Copy") }),
-        h("button", { class: "ghost", onclick: () => download(`cellcount-${(entry.sampleId || "result").replace(/[^\w-]+/g, "_")}.csv`, "text/csv", core.reportCsv([csvEntry(entry)])), text: t("CSV") }),
+        h("button", { class: "ghost", onclick: () => download(pdfName(), "application/pdf", reportPdf()), text: t("PDF") }),
         h("button", { class: "ghost", onclick: () => window.print(), text: t("Print") }))),
     body);
   redraw();
@@ -1407,11 +1449,11 @@ function renderHelp() {
       "When the count is complete, a table appears under the cells: how many of each cell type, and the percentage.",
       "Type the white blood cell count (WBC) from the analyser into the WBC box. The app then shows the absolute number of each cell type, in the same unit. The unit (for example ×10⁹/L or ×10⁶/L) can be changed right next to the box.",
       "If you counted nucleated red blood cells (NRBC), the app also shows the NRBC-corrected WBC.",
-      "Under the table of a blood film count is the red cell and platelet checklist. Click a finding, for example Target cells, Schistocytes, Platelet clumps or Giant platelets, to grade it 2+ or 3+ (schistocytes also 1+; some findings are only \"present\"). Click again to change or clear it. What you record is added to Copy, CSV and Print.",
+      "Under the table of a blood film count is the red cell and platelet checklist. Click a finding, for example Target cells, Schistocytes, Platelet clumps or Giant platelets, to grade it 2+ or 3+ (schistocytes also 1+; some findings are only \"present\"). Click again to change or clear it. What you record is added to Copy, PDF and Print.",
       "Two more profiles count per 1000 red cells: the schistocyte count and the reticulocyte count. One key counts one red cell, a second key counts 10 red cells at once, and another key counts the schistocyte or reticulocyte. For reticulocytes, enter the RBC count to get the absolute number. Add these profiles in Settings → Cells & keys → Manage profiles → Add preset.",
       "Under the table is a closed section \"Training: possible interpretation\". Open it to read what the findings may suggest and which tests usually follow. It is for learning only: it is not a diagnosis, and it is never copied, exported or printed. It can be switched off in Settings → Results.",
       "Below the cell rows come the sum rows, for example Total neutrophils (segmented + band), Total lymphocytes (with reactive lymphocytes) and Immature granulocytes (promyelocytes + myelocytes + metamyelocytes). The bone marrow profile also shows the granulocytic and erythroid series and the M:E ratio. The same totals are shown live under the progress bar while you count.",
-      "Copy copies the result as text, to paste into the laboratory system. CSV saves a file for Excel. Print prints the result.",
+      "Copy copies the result as text, to paste into the laboratory system. PDF saves the result as a PDF file, with the profile, sample, date, who counted, the table, the sum rows and the morphology. Print prints the result.",
       "The Results page lists the counts finished on this computer. Click a row to open it again. These results are kept only on this computer, so always copy them into the laboratory information system.")],
     ["settings", "Settings, one by one", () => [
       sub("Cells & keys"),

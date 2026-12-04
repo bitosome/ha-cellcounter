@@ -222,8 +222,8 @@ const ET = {
   "Type the white blood cell count (WBC) from the analyser into the WBC box. The app then shows the absolute number of each cell type, in the same unit. The unit (for example ×10⁹/L or ×10⁶/L) can be changed right next to the box.":
     "Kirjuta analüsaatori leukotsüütide arv (WBC) WBC lahtrisse. Seejärel näitab rakuloendur iga rakutüübi absoluutarvu samas ühikus. Ühikut (näiteks ×10⁹/L või ×10⁶/L) saab muuta otse lahtri kõrval.",
   "If you counted nucleated red blood cells (NRBC), the app also shows the NRBC-corrected WBC.": "Kui loendasid tuumaga erütrotsüüte (NRBC), näitab rakuloendur ka NRBC-ga korrigeeritud WBC-d.",
-  "Copy copies the result as text, to paste into the laboratory system. CSV saves a file for Excel. Print prints the result.":
-    "„Kopeeri” kopeerib tulemuse tekstina, et see laborisüsteemi kleepida. „CSV” salvestab faili Exceli jaoks. „Prindi” prindib tulemuse.",
+  "Copy copies the result as text, to paste into the laboratory system. PDF saves the result as a PDF file, with the profile, sample, date, who counted, the table, the sum rows and the morphology. Print prints the result.":
+    "„Kopeeri” kopeerib tulemuse tekstina, et see laborisüsteemi kleepida. „PDF” salvestab tulemuse PDF-failina koos profiili, proovi, kuupäeva, loendaja, tabeli, kokkuvõteridade ja morfoloogiaga. „Prindi” prindib tulemuse.",
   "The Results page lists the counts finished on this computer. Click a row to open it again. These results are kept only on this computer, so always copy them into the laboratory information system.":
     "Tulemuste lehel on selles arvutis lõpetatud loendused. Rea uuesti avamiseks klõpsa sellel. Need tulemused on ainult selles arvutis, seega kanna need alati laborisüsteemi.",
   "Settings, one by one": "Seaded ükshaaval",
@@ -437,8 +437,8 @@ const ET = {
   "Red cell and platelet findings to click after a count (not shown for bone marrow profiles).": "Erütrotsüütide ja trombotsüütide leiud, mida saab pärast loendust klõpsata (luuüdi profiilide puhul ei kuvata).",
   "Second key (under ⋯): an extra key for the same cell type that counts several at once, for example 10 red cells per press.":
     "Teine klahv (nupu ⋯ all): sama rakutüübi lisaklahv, mis loendab korraga mitu rakku, näiteks 10 erütrotsüüti ühe vajutusega.",
-  "Under the table of a blood film count is the red cell and platelet checklist. Click a finding, for example Target cells, Schistocytes, Platelet clumps or Giant platelets, to grade it 2+ or 3+ (schistocytes also 1+; some findings are only \"present\"). Click again to change or clear it. What you record is added to Copy, CSV and Print.":
-    "Vereäige loenduse tabeli all on erütrotsüütide ja trombotsüütide kontroll-loend. Klõpsa leiul, näiteks Märklaudrakud, Skistotsüüdid, Trombotsüütide agregaadid või Hiidtrombotsüüdid, et hinnata seda 2+ või 3+ (skistotsüüte ka 1+; mõne leiu puhul märgitakse ainult „esineb”). Klõpsa uuesti, et muuta või tühistada. Märgitu lisatakse kopeeritud tekstile, CSV-failile ja väljatrükile.",
+  "Under the table of a blood film count is the red cell and platelet checklist. Click a finding, for example Target cells, Schistocytes, Platelet clumps or Giant platelets, to grade it 2+ or 3+ (schistocytes also 1+; some findings are only \"present\"). Click again to change or clear it. What you record is added to Copy, PDF and Print.":
+    "Vereäige loenduse tabeli all on erütrotsüütide ja trombotsüütide kontroll-loend. Klõpsa leiul, näiteks Märklaudrakud, Skistotsüüdid, Trombotsüütide agregaadid või Hiidtrombotsüüdid, et hinnata seda 2+ või 3+ (skistotsüüte ka 1+; mõne leiu puhul märgitakse ainult „esineb”). Klõpsa uuesti, et muuta või tühistada. Märgitu lisatakse kopeeritud tekstile, PDF-failile ja väljatrükile.",
   "Two more profiles count per 1000 red cells: the schistocyte count and the reticulocyte count. One key counts one red cell, a second key counts 10 red cells at once, and another key counts the schistocyte or reticulocyte. For reticulocytes, enter the RBC count to get the absolute number. Add these profiles in Settings → Cells & keys → Manage profiles → Add preset.":
     "Kaks lisaprofiili loendavad 1000 erütrotsüüdi kohta: skistotsüütide loendus ja retikulotsüütide loendus. Üks klahv loendab ühe erütrotsüüdi, teine klahv 10 erütrotsüüti korraga ning kolmas klahv skistotsüüdi või retikulotsüüdi. Retikulotsüütide absoluutarvu saamiseks sisesta RBC. Lisa need profiilid: Seaded → Rakud ja klahvid → Profiilide haldus → Lisa eelseadistus.",
   "Schistocytes {pct}% (≥1%)": "Skistotsüüte {pct}% (≥1%)", "Schistocytes present ({pct}%, under 1%)": "Skistotsüüdid esinevad ({pct}%, alla 1%)",
@@ -508,6 +508,9 @@ const ET = {
     "Enamasti reaktiivne: rauapuudus, infektsioon, põletik, verejooks, splenektoomia järgne seisund. Kui püsib ilma põhjuseta, mõtle müeloproliferatiivsele kasvajale (JAK2, CALR, MPL).",
   "Morphology is taken from the checklist as recorded (ICSH 2015 grading); the percentages behind the grades are estimates.":
     "Morfoloogia põhineb kontroll-loendis märgitul (ICSH 2015 astmed); astmete aluseks olevad protsendid on hinnangulised.",
+  // PDF report (0.7.1)
+  "PDF": "PDF", "Cell count report": "Rakuloenduse aruanne", "Counted by": "Loendaja", "Cells counted": "Loendatud rakke",
+  "Created with Cell Counter on {date}": "Koostatud rakuloenduriga {date}", "Page {n} of {m}": "Lk {n}/{m}",
   // validation (core.js)
   "The profile needs a name.": "Profiil vajab nime.", "The total limit must be a whole number from 1 to {max}, or empty for no limit.": "Koguarvu piir peab olema täisarv 1 kuni {max} või tühi (piiranguta).",
   "Add at least one cell type.": "Lisa vähemalt üks rakutüüp.", "At least one cell type must count toward the total.": "Vähemalt üks rakutüüp peab arvestuma koguarvu.",
