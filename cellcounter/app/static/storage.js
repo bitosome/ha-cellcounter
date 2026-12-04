@@ -25,7 +25,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   theme: "auto",           // auto | dark | light
   lang: "",                // "" = from the browser; "en" | "et"
   wbcUnit: "×10⁹/L",       // label for the WBC and absolute counts
-  wbcDecimals: 2,          // decimals for absolute counts and corrected WBC
+  wbcDecimals: 2,          // decimals for absolute counts
+  nrbcCorrection: false,   // the entered WBC still includes NRBC (normally excluded by the analyser)
   training: true,          // collapsed training interpretation under results
   morphology: true,        // red cell and platelet checklist under results
   morphOpen: false,        // the checklist panel on the count screen is open

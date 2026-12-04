@@ -332,6 +332,7 @@ function recordFinished(profile) {
     comment: s.comment || "",
     unit: state.settings.wbcUnit || core.DEFAULT_UNIT,
     decimals: state.settings.wbcDecimals ?? 2,
+    nrbcCorrection: state.settings.nrbcCorrection === true,
   };
   state.session = { ...s, entryId: entry.id };
   state.history.unshift(entry);
@@ -802,6 +803,8 @@ function renderResults(entry, live) {
   const base = () => core.absoluteBase(entry.profile, { ...entry, unit: unitOf(entry), decimals: decimalsOf(entry) });
   const { unit, decimals: dec } = base();
   const showMorph = showMorphFor(entry.profile);
+  // The WBC entered (analyser, flow cytometry) normally excludes NRBC; correct it only when the lab says so.
+  const nrbcOpt = { nrbcCorrection: entry.nrbcCorrection === true };
   if (!entry.morph) entry.morph = {};
   const wrap = h("section", { class: "results sec", "aria-label": t("Results") });
   const fmtAbs = (v) => (v === null ? "" : v.toFixed(dec));
@@ -811,7 +814,7 @@ function renderResults(entry, live) {
   };
 
   const draw = () => {
-    const res = core.results(entry.profile, entry.counts, base().w, dec);
+    const res = core.results(entry.profile, entry.counts, base().w, dec, nrbcOpt);
     const rows = res.rows;
     const table = h("table", { class: "table" },
       h("thead", {}, h("tr", {}, h("th", { text: t("Cell") }), h("th", { class: "num", text: t("Count") }), h("th", { class: "num", text: "%" }), h("th", { class: "num", text: unit }))),
@@ -928,12 +931,12 @@ function renderResults(entry, live) {
     baseText: measure === "rbc" && entry.rbc ? `RBC: ${entry.rbc} ×10¹²/L` : "",
     extraLines: showMorph ? morphologyLines(entry.morph, t) : [],
     comment: entry.comment || "",
-  }, core.results(entry.profile, entry.counts, base().w, dec), t);
+  }, core.results(entry.profile, entry.counts, base().w, dec, nrbcOpt), t);
 
   // PDF report, made on this computer (pdf.js). The training interpretation is never part of it.
   const reportPdf = () => {
     const b = base();
-    const res = core.results(entry.profile, entry.counts, b.w, dec);
+    const res = core.results(entry.profile, entry.counts, b.w, dec, nrbcOpt);
     const when = new Date(entry.finishedAt);
     const absCol = b.w !== null;
     const fmt = (v) => (v === null || v === undefined ? "" : v.toFixed(dec));
@@ -1158,7 +1161,7 @@ function renderCellsPanel() {
       h("input", { type: "text", class: "cabbr", value: c.abbr, maxlength: "10", placeholder: t("Short"), "aria-label": t("Short name"), oninput: later((e) => { c.abbr = e.target.value; }) }),
       keyButton(c.key, { cell: c.id }),
       h("select", {
-        class: "crole", "aria-label": t("Counted as"), title: t("Total: counts toward the limit. Extra: reported per 100 counted cells. NRBC: extra, and corrects the WBC."),
+        class: "crole", "aria-label": t("Counted as"), title: t("Total: counts toward the limit. Extra: reported per 100 counted cells. NRBC: like extra, reported per 100 white cells."),
         onchange: (e) => { const from = core.setCellRole(d, c.id, e.target.value); if (from) toast(t("NRBC moved from {name}", { name: from })); commitDraft(); renderSettings(); },
       }, ROLE_OPTIONS.map(([v, label]) => h("option", { value: v, selected: core.cellRole(c) === v, text: t(label) }))),
       h("button", { class: `icon ${open ? "on" : ""}`, type: "button", "aria-expanded": String(open), "aria-label": t("More options"), title: t("More options"), onclick: () => { if (open) state.expanded.delete(c.id); else state.expanded.add(c.id); renderSettings(); }, text: "⋯" }));
@@ -1208,7 +1211,7 @@ function renderCellsPanel() {
       h("button", { class: "ghost", onclick: addCell, text: t("+ Add cell type") }),
       h("span", { class: "spacer" }),
       h("button", { class: "ghost", onclick: restoreDefaultCells, text: t("Restore defaults") })),
-    h("p", { class: "sec-foot", text: t("Counted as — Total: counts toward the limit. Extra /100: counted alongside, reported per 100 counted cells (e.g. smudge cells). NRBC: like extra, and gives the NRBC-corrected WBC in the results.") }));
+    h("p", { class: "sec-foot", text: t("Counted as — Total: counts toward the limit. Extra /100: counted alongside, reported per 100 counted cells (e.g. smudge cells). NRBC: nucleated red cells, counted alongside and reported per 100 white cells.") }));
 
   const undoSec = section(t("Undo"), t("Removes the last counted cell."),
     h("div", { class: "toolbar wrap" },
@@ -1391,7 +1394,7 @@ function renderResultsPanel() {
   const dec = s.wbcDecimals ?? 2;
   const big = cur.exp <= 3;
   const wbc = big ? 7400 : 7.4;
-  return [section(t("Results"), t("Enter the WBC from the analyser after a count to get absolute counts and the NRBC-corrected WBC."),
+  return [section(t("Results"), t("Enter the WBC from the analyser or flow cytometry after a count to get absolute counts."),
     srow(t("WBC unit"), t("Absolute counts use the same unit as the WBC you enter; the formula is the same for every unit."),
       h("span", { class: "unitnow", text: unit })),
     srow(t("Quick choice"), null, h("div", { class: "toolbar wrap" },
@@ -1401,7 +1404,8 @@ function renderResultsPanel() {
       h("span", { class: "muted", text: "/" }),
       seg(core.UNIT_VOLUMES.map((v) => [v, v]), parsed ? cur.per : "", (v) => build(cur.exp, v), t("Per volume")))),
     srow(t("Or type your own unit"), null, custom),
-    srow(t("Decimals"), t("For absolute counts and the corrected WBC."), seg([[0, "0"], [1, "1"], [2, "2"], [3, "3"]], dec, (v) => set("wbcDecimals", v), t("Decimals"))),
+    srow(t("WBC includes NRBC"), t("Off (usual): the WBC from the analyser or flow cytometry already excludes NRBC and is used as entered. On: the results also show the NRBC-corrected WBC = WBC × 100 / (100 + NRBC per 100 WBC)."), toggle(s.nrbcCorrection === true, (v) => set("nrbcCorrection", v), t("WBC includes NRBC"))),
+    srow(t("Decimals"), t("For absolute counts."), seg([[0, "0"], [1, "1"], [2, "2"], [3, "3"]], dec, (v) => set("wbcDecimals", v), t("Decimals"))),
     h("p", { class: "example", text: t("Example: WBC {wbc} {unit}, neutrophils 60% → {abs} {unit}", { wbc, unit, abs: (wbc * 0.6).toFixed(dec) }) }),
     srow(t("Morphology checklist under results"), t("Red cell and platelet findings to click after a count (not shown for bone marrow profiles)."), toggle(s.morphology !== false, (v) => set("morphology", v), t("Morphology checklist under results"))),
     srow(t("Training interpretation under results"), t("A collapsed section listing what the findings may suggest. For learning only; never part of copied, exported or printed results."), toggle(s.training !== false, (v) => set("training", v), t("Training interpretation under results"))),
@@ -1567,7 +1571,7 @@ function renderHelp() {
     ["results", "Results after a count", () => list(
       "When the count is complete, a table appears under the cells: how many of each cell type, and the percentage.",
       "Type the white blood cell count (WBC) from the analyser into the WBC box. The app then shows the absolute number of each cell type, in the same unit. The unit (for example ×10⁹/L or ×10⁶/L) can be changed right next to the box.",
-      "If you counted nucleated red blood cells (NRBC), the app also shows the NRBC-corrected WBC.",
+      "Nucleated red blood cells (NRBC) are shown per 100 white cells. The WBC you enter is used as it is, because analysers and flow cytometry already exclude NRBC. Only if your WBC still includes NRBC, switch on \"WBC includes NRBC\" in Settings → Results to see the NRBC-corrected WBC.",
       "Comment: write a short note under the results, for example about sample quality. It is added to Copy, PDF, CSV and Print and stays on this computer. Do not write patient names.",
       "While counting a blood film, open \"Red cell and platelet morphology\" under the cell tiles to record findings as you see them; they carry over into the result.",
       "Under the table of a blood film count is the red cell and platelet checklist. Click a finding, for example Target cells, Schistocytes, Platelet clumps or Giant platelets, to grade it 2+ or 3+ (schistocytes also 1+; some findings are only \"present\"). Click again to change or clear it. What you record is added to Copy, PDF and Print.",
@@ -1582,7 +1586,7 @@ function renderHelp() {
         "Profile, Name and Total limit: which profile you are changing, its name, and the number of cells at which counting stops.",
         "Each row is one cell type: colour, name, short name, key and \"Counted as\".",
         "To change a key: click the key button (it then says \"Press a key…\") and press the key you want. If another cell type already had that key, the two swap.",
-        "Counted as: \"Total\" counts toward the limit (the normal white cells). \"Extra /100\" is counted separately and shown per 100 cells, for example smudge cells. \"NRBC\" is like Extra and is also used for the corrected WBC.",
+        "Counted as: \"Total\" counts toward the limit (the normal white cells). \"Extra /100\" is counted separately and shown per 100 cells, for example smudge cells. \"NRBC\" is for nucleated red cells: counted alongside and shown per 100 white cells.",
         "The ⋯ button at the end of a row opens more options: the cell type's own limit, its click tone, moving it up or down, or removing it.",
         "\"+ Add cell type\" adds a new row: press its key, then type its name.",
         "Second key (under ⋯): an extra key for the same cell type that counts several at once, for example 10 red cells per press.",
@@ -1602,7 +1606,8 @@ function renderHelp() {
       sub("Results"),
       list(
         "WBC unit: the unit of the WBC you type. Click a quick choice, or build it yourself: the power of ten (for example 9 for ×10⁹ or 6 for ×10⁶) and the volume (L, mL, µL or mm³). You can also type any unit yourself.",
-        "Decimals: how many decimals the absolute numbers and the corrected WBC have."),
+        "Decimals: how many decimals the absolute numbers have.",
+        "WBC includes NRBC: leave it off when the WBC comes from an analyser or flow cytometry that already excludes NRBC (the usual case)."),
       sub("General"),
       list(
         "Count a held key once: holding a key down counts only one cell.",

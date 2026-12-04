@@ -378,7 +378,7 @@ export function validateProfile(p, tr = fill) {
   return [...new Set(errors)];
 }
 
-/** "total" (counts toward the limit), "extra" (reported per 100 counted) or "nrbc" (extra, and corrects the WBC). */
+/** "total" (counts toward the limit), "extra" (reported per 100 counted) or "nrbc" (extra, reported per 100 WBC). */
 export function cellRole(c) {
   return c.nrbc ? "nrbc" : c.inTotal ? "total" : "extra";
 }
@@ -623,7 +623,8 @@ const round = (v, d = 1) => (v === null ? null : Math.round(v * 10 ** d) / 10 **
 /**
  * Report rows. Cells in the total get a percentage (and an absolute count when
  * the WBC is given, in ×10⁹/L). Cells outside the total are given per 100
- * counted cells, and NRBC also give the NRBC-corrected WBC.
+ * counted cells. The NRBC-corrected WBC is only calculated with `nrbcCorrection`: the WBC from
+ * analysers and flow cytometry normally excludes NRBC already, so it is used as entered.
  */
 export const DEFAULT_UNIT = "×10⁹/L";
 
@@ -650,7 +651,7 @@ export function parseUnit(unit) {
   return { exp, per };
 }
 
-export function results(profile, counts, wbc = null, decimals = 2) {
+export function results(profile, counts, wbc = null, decimals = 2, { nrbcCorrection = false } = {}) {
   const total = totalOf(profile, counts);
   const w = Number.isFinite(wbc) && wbc > 0 ? wbc : null;
   let nrbcPer100 = null;
@@ -664,7 +665,7 @@ export function results(profile, counts, wbc = null, decimals = 2) {
     if (c.nrbc) nrbcPer100 = per100;
     return { id: c.id, name: c.name, abbr: c.abbr, count, inTotal: false, nrbc: c.nrbc, pct: null, per100: round(per100), absolute: null };
   });
-  const correctedWbc = w !== null && nrbcPer100 !== null && nrbcPer100 > 0 ? round((w * 100) / (100 + nrbcPer100), decimals) : null;
+  const correctedWbc = nrbcCorrection && w !== null && nrbcPer100 !== null && nrbcPer100 > 0 ? round((w * 100) / (100 + nrbcPer100), decimals) : null;
   const groups = (profile.groups || []).filter((g) => g.cells.length).map((g) => {
     const count = g.cells.reduce((n, id) => n + (profile.cells.some((c) => c.id === id && c.inTotal) ? counts[id] || 0 : 0), 0);
     const pct = total ? (count / total) * 100 : 0;
@@ -749,7 +750,7 @@ export function reportCsv(entries) {
   const out = [header.join(",")];
   for (const e of entries) {
     const base = absoluteBase(e.profile, e);
-    const res = results(e.profile, e.counts, base.w, base.decimals);
+    const res = results(e.profile, e.counts, base.w, base.decimals, { nrbcCorrection: e.nrbcCorrection === true });
     const common = (name, count, pct, per100, absolute, type) => [
       e.finishedAt ? new Date(e.finishedAt).toISOString() : "", e.profile.name, e.sampleId || "", name, count,
       pct, per100, absolute, res.total, e.profile.limit, base.measure === "wbc" ? res.wbc : null, res.correctedWbc, base.unit, e.finishedEarly ? "yes" : "no", type,

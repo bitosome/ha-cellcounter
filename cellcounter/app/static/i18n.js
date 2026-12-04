@@ -532,6 +532,26 @@ const ET = {
     "Vereäige loendamise ajal ava rakuruutude all „Erütrotsüütide ja trombotsüütide morfoloogia”, et märkida leiud kohe, kui neid näed; need jõuavad tulemusse.",
   "Correct: the key that, followed by a cell type's key, removes one of that cell type (Num Enter in the blood profiles, Num / in the red cell profiles).":
     "Paranda: klahv, mis koos järgneva rakutüübi klahviga eemaldab sellest rakutüübist ühe (vereprofiilides Num Enter, erütrotsüütide profiilides Num /).",
+  // NRBC correction optional (0.8.1)
+  "Total: counts toward the limit. Extra: reported per 100 counted cells. NRBC: like extra, reported per 100 white cells.":
+    "Kokku: arvestatakse piiri sisse. Lisa: esitatakse 100 loendatud raku kohta. NRBC: nagu lisa, esitatakse 100 valgelible kohta.",
+  "Counted as — Total: counts toward the limit. Extra /100: counted alongside, reported per 100 counted cells (e.g. smudge cells). NRBC: nucleated red cells, counted alongside and reported per 100 white cells.":
+    "Arvestus — Kokku: arvestatakse piiri sisse. Lisa /100: loendatakse kõrvale ja esitatakse 100 loendatud raku kohta (nt purunenud rakud). NRBC: tuumaga erütrotsüüdid, loendatakse kõrvale ja esitatakse 100 valgelible kohta.",
+  "Enter the WBC from the analyser or flow cytometry after a count to get absolute counts.":
+    "Sisesta pärast loendust analüsaatori või voolutsütomeetria WBC, et saada absoluutarvud.",
+  "WBC includes NRBC": "WBC sisaldab NRBC-d",
+  "Off (usual): the WBC from the analyser or flow cytometry already excludes NRBC and is used as entered. On: the results also show the NRBC-corrected WBC = WBC × 100 / (100 + NRBC per 100 WBC).":
+    "Väljas (tavaline): analüsaatori või voolutsütomeetria WBC ei sisalda juba NRBC-d ja seda kasutatakse sisestatud kujul. Sees: tulemustes näidatakse ka NRBC-ga korrigeeritud WBC-d = WBC × 100 / (100 + NRBC 100 WBC kohta).",
+  "For absolute counts.": "Absoluutarvude jaoks.",
+  "Abnormal in adults (normal in newborns): severe haemolysis or bleeding, hypoxia, sepsis, marrow infiltration, myelofibrosis, thalassaemia major, after splenectomy. Analysers and flow cytometry normally exclude NRBC from the WBC; check that yours does.":
+    "Täiskasvanul ebanormaalne (vastsündinul normaalne): raske hemolüüs või verejooks, hüpoksia, sepsis, luuüdi infiltratsioon, müelofibroos, suur talasseemia, splenektoomia järgne seisund. Analüsaatorid ja voolutsütomeetria jätavad NRBC tavaliselt WBC-st välja; kontrolli, kas sinu oma teeb seda.",
+  "Nucleated red blood cells (NRBC) are shown per 100 white cells. The WBC you enter is used as it is, because analysers and flow cytometry already exclude NRBC. Only if your WBC still includes NRBC, switch on \"WBC includes NRBC\" in Settings → Results to see the NRBC-corrected WBC.":
+    "Tuumaga erütrotsüüdid (NRBC) esitatakse 100 valgelible kohta. Sisestatud WBC-d kasutatakse sellisena, nagu see on, sest analüsaatorid ja voolutsütomeetria jätavad NRBC juba välja. Ainult siis, kui sinu WBC sisaldab veel NRBC-d, lülita menüüs Seaded → Tulemused sisse „WBC sisaldab NRBC-d”, et näha NRBC-ga korrigeeritud WBC-d.",
+  "Counted as: \"Total\" counts toward the limit (the normal white cells). \"Extra /100\" is counted separately and shown per 100 cells, for example smudge cells. \"NRBC\" is for nucleated red cells: counted alongside and shown per 100 white cells.":
+    "Arvestus: „Kokku” arvestatakse piiri sisse (tavalised valgelibled). „Lisa /100” loendatakse eraldi ja näidatakse 100 raku kohta, näiteks purunenud rakud. „NRBC” on tuumaga erütrotsüütide jaoks: loendatakse kõrvale ja näidatakse 100 valgelible kohta.",
+  "Decimals: how many decimals the absolute numbers have.": "Komakohad: mitu komakohta on absoluutarvudel.",
+  "WBC includes NRBC: leave it off when the WBC comes from an analyser or flow cytometry that already excludes NRBC (the usual case).":
+    "WBC sisaldab NRBC-d: jäta see välja lülitatuks, kui WBC pärineb analüsaatorist või voolutsütomeetriast, mis jätab NRBC juba välja (tavaline olukord).",
   // validation (core.js)
   "The profile needs a name.": "Profiil vajab nime.", "The total limit must be a whole number from 1 to {max}, or empty for no limit.": "Koguarvu piir peab olema täisarv 1 kuni {max} või tühi (piiranguta).",
   "Add at least one cell type.": "Lisa vähemalt üks rakutüüp.", "At least one cell type must count toward the total.": "Vähemalt üks rakutüüp peab arvestuma koguarvu.",

@@ -23,8 +23,8 @@ choice is saved to their account. Estonian browsers start in Estonian.
    stops the test.
 
 **Counted as**: *Total* counts toward the limit; *Extra /100* is counted alongside and reported
-per 100 counted cells (e.g. smudge cells); *NRBC* is like extra and also gives the NRBC-corrected
-WBC. Own limit, click tone and order are under ⋯ in each row.
+per 100 counted cells (e.g. smudge cells); *NRBC* is like extra and reported per 100 white cells.
+Own limit, click tone and order are under ⋯ in each row.
 
 **Restore defaults** puts the cell types, keys and undo keys back to the profile's preset.
 
@@ -64,11 +64,13 @@ Sound is the main feedback channel, because you count with your eyes on the micr
 
 1. Open **Cell Counter** in the sidebar, or the public address.
 2. Click **Start** and keep the window in front. Press the keys; **Backspace** or **Num −** undoes.
-3. When the count completes, enter the WBC (×10⁹/L) for absolute counts and the NRBC-corrected
-   WBC, then copy, export as CSV or print.
+3. When the count completes, enter the WBC (×10⁹/L) from the analyser or flow cytometry for
+   absolute counts, then copy, save as PDF or print.
 
 Cells marked "not in total" (NRBC, smudge cells) are counted alongside and reported per 100
-counted cells. NRBC give the corrected WBC: WBC × 100 / (100 + NRBC per 100 WBC).
+counted cells. The WBC entered is used as it is: analysers and flow cytometry already exclude NRBC.
+Only if your WBC still includes NRBC, switch on **WBC includes NRBC** in Settings → Results to also
+see the NRBC-corrected WBC = WBC × 100 / (100 + NRBC per 100 WBC).
 
 ## PC buzzer
 
@@ -96,8 +98,10 @@ the CSV export and Print. Do not write patient names or other identifiers.
 Settings → Results sets the WBC unit — a quick choice (×10⁹/L, ×10⁶/L, ×10³/µL, ×10⁶/mL, /µL, /mm³),
 a power of ten plus a volume (e.g. 6 and mL → ×10⁶/mL), or any text — and the number of decimals.
 The unit can also be changed next to the WBC box in a result. Enter the analyser's WBC after a count: absolute counts are WBC × % / 100
-and the NRBC-corrected WBC is WBC × 100 / (100 + NRBC per 100 WBC), both in the same unit as the
-WBC entered. Finished results keep the unit they were counted with; CSV exports have a unit column.
+in the same unit as the WBC entered. The WBC is not corrected for NRBC unless **WBC includes NRBC**
+is switched on (off by default, because the WBC from an analyser or flow cytometry already excludes
+NRBC); then the result also shows the NRBC-corrected WBC = WBC × 100 / (100 + NRBC per 100 WBC). Each
+result keeps whether the setting was on when it was counted; older results are shown uncorrected. Finished results keep the unit they were counted with; CSV exports have a unit column.
 
 **Sum rows** follow common haematology reporting and are shown in addition to the individual
 cells, with count, percentage and absolute count: *Total neutrophils* (segmented + band), *Total
@@ -147,8 +151,8 @@ from patient results can fall under the EU IVDR (2017/746); keep this section a 
 ## PDF report
 
 **PDF** next to a result saves an A4 report as a file, made in the browser (nothing is sent to the
-server): profile, sample ID, date and time, who counted, cells counted, WBC or RBC, NRBC-corrected
-WBC, the cell table with percentages and absolute counts, sum rows with their composition, ratios,
+server): profile, sample ID, date and time, who counted, cells counted, WBC or RBC (and the NRBC-corrected
+WBC only when "WBC includes NRBC" was on), the cell table with percentages and absolute counts, sum rows with their composition, ratios,
 and the red cell and platelet morphology. The training interpretation is never part of it. The
 Results page still exports all saved results as one CSV file.
 

@@ -56,7 +56,8 @@ test("NRBC and smudge cells do not count toward the total", () => {
   const res = core.results(p, r.session.counts, 10);
   assert.equal(res.total, 100);
   assert.equal(res.nrbcPer100, 5);
-  assert.equal(res.correctedWbc, 9.52);
+  assert.equal(res.correctedWbc, null, "the WBC entered already excludes NRBC: no correction by default");
+  assert.equal(core.results(p, r.session.counts, 10, 2, { nrbcCorrection: true }).correctedWbc, 9.52, "only when switched on");
   assert.equal(res.rows.find((x) => x.id === "neut").pct, 100);
   assert.equal(res.rows.find((x) => x.id === "neut").absolute, 10);
 });
@@ -441,4 +442,15 @@ test("comment is part of the copied text and the CSV", () => {
   assert.match(core.reportText({ profileName: p.name, comment: "Hemolüüsitud proov" }, res), /\n\nComment: Hemolüüsitud proov$/);
   const csv = core.reportCsv([{ profile: p, counts: { neut: 60, lymph: 40 }, finishedAt: 0, comment: "Repeat, \"clumps\"" }]).split("\r\n");
   assert.ok(csv[1].endsWith(',"Repeat, ""clumps"""'));
+});
+
+test("NRBC correction in copied text and CSV only when the result says so", () => {
+  const p = wbc();
+  const counts = { neut: 60, lymph: 40, nrbc: 5 };
+  const plain = core.reportCsv([{ profile: p, counts, finishedAt: 0, wbc: 10 }]).split("\r\n")[1].split(",");
+  assert.equal(plain[11], "", "corrected_wbc empty by default");
+  assert.equal(plain[10], "10", "the WBC is used as entered");
+  const corrected = core.reportCsv([{ profile: p, counts, finishedAt: 0, wbc: 10, nrbcCorrection: true }]).split("\r\n")[1].split(",");
+  assert.equal(corrected[11], "9.52");
+  assert.doesNotMatch(core.reportText({ profileName: "x" }, core.results(p, counts, 10)), /corrected/);
 });

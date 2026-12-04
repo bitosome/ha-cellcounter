@@ -112,7 +112,7 @@ export function interpret(profile, counts, wbc = null, unit = "×10⁹/L", tr = 
       add("abnormal", tr("Eosinophilia ({value})", { value: shown(eos) }), eosCauses);
     }
     if (state(baso, ADULT_REFERENCE.baso) === "high") add("abnormal", tr("Basophilia ({value})", { value: shown(baso) }), tr("Uncommon as a reactive change (allergy, hypothyroidism, ulcerative colitis). Persistent basophilia suggests a myeloproliferative neoplasm, especially CML: test for BCR::ABL1."));
-    if (nrbc > 0 && !leukoerythroblastic) add("abnormal", tr("Nucleated red cells ({n} per 100 leukocytes)", { n: f1(nrbc) }), tr("Abnormal in adults (normal in newborns): severe haemolysis or bleeding, hypoxia, sepsis, marrow infiltration, myelofibrosis, thalassaemia major, after splenectomy. The analyser's WBC may need NRBC correction."));
+    if (nrbc > 0 && !leukoerythroblastic) add("abnormal", tr("Nucleated red cells ({n} per 100 leukocytes)", { n: f1(nrbc) }), tr("Abnormal in adults (normal in newborns): severe haemolysis or bleeding, hypoxia, sepsis, marrow infiltration, myelofibrosis, thalassaemia major, after splenectomy. Analysers and flow cytometry normally exclude NRBC from the WBC; check that yours does."));
     if (pct("other") > 0) add("info", tr("Unclassified cells ({pct}%)", { pct: f1(pct("other")) }), tr("Cells counted as “other” need morphological review, for example plasma cells, lymphoma cells or hairy cells."));
     if (!out.findings.length) add("info", tr("No abnormality by these rules"), tr("The differential is within typical adult reference intervals. A normal differential does not exclude disease."));
 

@@ -11,6 +11,11 @@
   tiles), so findings can be recorded while counting; they carry over into the result.
 - Comment field under the results: saved with the result on this computer, included in Copy,
   PDF, CSV (`comment` column) and Print.
+- The WBC is no longer corrected for NRBC by default (lab feedback: the WBC entered comes from
+  flow cytometry or the analyser and already excludes NRBC). NRBC are still reported per 100
+  white cells. New switch Settings → Results → **WBC includes NRBC** (off) shows the
+  NRBC-corrected WBC for labs whose WBC still includes them. Results saved earlier are also shown
+  uncorrected.
 
 ## 0.7.1
 
